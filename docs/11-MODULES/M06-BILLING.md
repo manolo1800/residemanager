@@ -54,8 +54,12 @@ Motor de cobranza: define planes de cuota, genera cargos mensuales por unidad, a
 | GET | `/api/v1/billing/morosity` | `billing:morosity.read` | Panel de morosidad |
 | GET | `/api/v1/mora-rules` | `billing:mora.list` | Reglas de mora |
 | POST | `/api/v1/mora-rules` | `billing:mora.create` | Crear regla |
-| GET | `/api/v1/currency-rates` | `billing:rate.list` | Tipos de cambio |
-| POST | `/api/v1/currency-rates` | `billing:rate.create` | Registrar tasa |
+| GET | `/api/v1/currency-rates` | `billing:rate.list` | Tipos de cambio registrados |
+| GET | `/api/v1/currency-rates/providers` | `billing:rate.list` | Proveedores y pares de cambio automáticos soportados |
+| GET | `/api/v1/currency-rates/live` | `billing:rate.list` | Consultar tasa en tiempo real (API externa con fallback a BD) |
+| GET | `/api/v1/currency-rates/convert` | `billing:rate.list` | Convertir un monto entre monedas (ej. USD ↔ VES) |
+| POST | `/api/v1/currency-rates` | `billing:rate.create` | Registrar tasa manual |
+| POST | `/api/v1/currency-rates/sync` | `billing:rate.create` | Sincronizar y guardar tasa desde proveedor externo (USD/VES) |
 
 ## 5. Reglas de negocio aplicables
 

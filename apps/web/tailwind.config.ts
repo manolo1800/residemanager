@@ -26,6 +26,11 @@ const config: Config = {
         danger: "#EF4444",
         border: "var(--color-border, #E2E8F0)",
       },
+      fontFamily: {
+        sans: ["var(--font-instrument)", "Instrument Sans", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        heading: ["var(--font-heading)", "Montserrat", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        serif: ["var(--font-newsreader)", "Newsreader", "Georgia", "serif"],
+      },
     },
   },
   plugins: [],

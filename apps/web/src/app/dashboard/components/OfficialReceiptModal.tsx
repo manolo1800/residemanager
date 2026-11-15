@@ -43,7 +43,7 @@ export function OfficialReceiptModal({
     payment?.status === "approved" || payment?.status === "approved_pending_data";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-md overflow-y-auto animate-in fade-in">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-md overflow-y-auto animate-in fade-in">
       {/* Styles for print output */}
       <style jsx global>{`
         @media print {
@@ -71,9 +71,9 @@ export function OfficialReceiptModal({
         }
       `}</style>
 
-      <div className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-100 overflow-hidden my-auto">
+      <div className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-neutral-100 overflow-hidden my-auto">
         {/* Modal Action Bar (Hidden on print) */}
-        <div className="no-print flex items-center justify-between px-6 py-4 bg-slate-900 text-white">
+        <div className="no-print flex items-center justify-between px-6 py-4 bg-neutral-900 text-white">
           <div className="flex items-center gap-2">
             <FileCheck className="w-5 h-5 text-emerald-400" />
             <span className="font-bold text-sm tracking-wide">
@@ -91,7 +91,7 @@ export function OfficialReceiptModal({
             </button>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
+              className="p-1.5 rounded-xl text-neutral-400 hover:text-white hover:bg-white/10 transition cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -102,20 +102,20 @@ export function OfficialReceiptModal({
         <div
           id="official-receipt-print-area"
           ref={printRef}
-          className="p-6 sm:p-8 space-y-6 text-slate-800 bg-white"
+          className="p-6 sm:p-8 space-y-6 text-neutral-800 bg-white"
         >
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-neutral-200">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-sm">
+                <div className="w-9 h-9 rounded-xl bg-neutral-900 text-white flex items-center justify-center font-bold text-sm">
                   <Building2 className="w-5 h-5 text-emerald-400" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black tracking-tight text-slate-900">
+                  <h2 className="text-lg font-black tracking-tight text-neutral-900">
                     {condominium?.name || "Condominio Residencial"}
                   </h2>
-                  <p className="text-xs text-slate-500 font-medium">
+                  <p className="text-xs text-neutral-500 font-medium">
                     Código: {condominium?.code} {condominium?.address ? `• ${condominium.address}` : ""}
                   </p>
                 </div>
@@ -123,37 +123,37 @@ export function OfficialReceiptModal({
             </div>
 
             <div className="sm:text-right space-y-1">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-slate-100 text-slate-800 border border-slate-200">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-neutral-100 text-neutral-800 border border-neutral-200">
                 {receiptNumber}
               </span>
-              <p className="text-[11px] text-slate-400 font-medium">
+              <p className="text-[11px] text-neutral-400 font-medium">
                 Emisión: {new Date(issuedAt).toLocaleDateString()} {new Date(issuedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
           </div>
 
           {/* Status & Overview Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-neutral-50 border border-neutral-200/80">
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400">Inmueble / Unidad</p>
-              <p className="text-sm font-black text-slate-900">
+              <p className="text-[10px] uppercase font-bold text-neutral-400">Inmueble / Unidad</p>
+              <p className="text-sm font-black text-neutral-900">
                 Unidad {payment?.unitCode}
               </p>
-              <p className="text-xs text-slate-500 font-medium">{payment?.structureName || "Estructura Principal"}</p>
+              <p className="text-xs text-neutral-500 font-medium">{payment?.structureName || "Estructura Principal"}</p>
             </div>
 
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400">Fecha de Pago</p>
-              <p className="text-sm font-black text-slate-900">
+              <p className="text-[10px] uppercase font-bold text-neutral-400">Fecha de Pago</p>
+              <p className="text-sm font-black text-neutral-900">
                 {payment?.paymentDate}
               </p>
-              <p className="text-xs text-slate-500 font-medium">
+              <p className="text-xs text-neutral-500 font-medium">
                 Registrado por: {payment?.origin === "resident" ? "Residente" : "Administración"}
               </p>
             </div>
 
             <div>
-              <p className="text-[10px] uppercase font-bold text-slate-400">Estado del Pago</p>
+              <p className="text-[10px] uppercase font-bold text-neutral-400">Estado del Pago</p>
               <div className="flex items-center gap-1.5 mt-0.5">
                 {payment?.status === "approved" ? (
                   <span className="inline-flex items-center gap-1 text-xs font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
@@ -180,31 +180,31 @@ export function OfficialReceiptModal({
 
           {/* Allocation Breakdown Table */}
           <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-600">
               Desglose de Cuotas y Cargos Aplicados
             </h3>
-            <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="border border-neutral-200 rounded-2xl overflow-hidden shadow-sm">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold">
+                <thead className="bg-neutral-100/80 border-b border-neutral-200 text-neutral-600 font-bold">
                   <tr>
                     <th className="px-3.5 py-2.5">Período / Concepto</th>
                     <th className="px-3.5 py-2.5">Total Cuota</th>
                     <th className="px-3.5 py-2.5 text-right">Monto Aplicado</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-neutral-100 text-neutral-700">
                   {allocations && allocations.length > 0 ? (
                     allocations.map((alloc: any, idx: number) => (
-                      <tr key={alloc.id || idx} className="hover:bg-slate-50/50">
+                      <tr key={alloc.id || idx} className="hover:bg-neutral-50/50">
                         <td className="px-3.5 py-2 font-medium">
-                          <span className="font-bold text-slate-900">Período {alloc.period}</span>
-                          <span className="block text-[10px] text-slate-400">Cuota condominio regular</span>
+                          <span className="font-bold text-neutral-900">Período {alloc.period}</span>
+                          <span className="block text-[10px] text-neutral-400">Cuota condominio regular</span>
                         </td>
-                        <td className="px-3.5 py-2 text-slate-500">
+                        <td className="px-3.5 py-2 text-neutral-500">
                           {currencySymbol}
                           {alloc.chargeTotalAmount ? parseFloat(alloc.chargeTotalAmount).toFixed(2) : "0.00"}
                         </td>
-                        <td className="px-3.5 py-2 text-right font-black text-slate-900">
+                        <td className="px-3.5 py-2 text-right font-black text-neutral-900">
                           {currencySymbol}
                           {parseFloat(alloc.amountApplied).toFixed(2)}
                         </td>
@@ -212,15 +212,15 @@ export function OfficialReceiptModal({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={3} className="px-3.5 py-3 text-center text-slate-400 italic">
+                      <td colSpan={3} className="px-3.5 py-3 text-center text-neutral-400 italic">
                         Abono general a cuenta de la unidad residencial
                       </td>
                     </tr>
                   )}
                 </tbody>
-                <tfoot className="bg-slate-50 border-t border-slate-200 font-black text-slate-900">
+                <tfoot className="bg-neutral-50 border-t border-neutral-200 font-black text-neutral-900">
                   <tr>
-                    <td colSpan={2} className="px-3.5 py-2.5 text-right uppercase text-[11px] text-slate-500">
+                    <td colSpan={2} className="px-3.5 py-2.5 text-right uppercase text-[11px] text-neutral-500">
                       Total Abonado:
                     </td>
                     <td className="px-3.5 py-2.5 text-right text-base text-emerald-700">
@@ -234,34 +234,34 @@ export function OfficialReceiptModal({
           </div>
 
           {/* Payment Method & Reference Details */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-slate-50/60 rounded-xl border border-slate-200 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-3.5 bg-neutral-50/60 rounded-xl border border-neutral-200 text-xs">
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">Medio de Pago</span>
-              <span className="font-bold text-slate-800">{payment?.methodName || "Transferencia / Depósito"}</span>
+              <span className="text-[10px] text-neutral-400 uppercase font-bold block">Medio de Pago</span>
+              <span className="font-bold text-neutral-800">{payment?.methodName || "Transferencia / Depósito"}</span>
             </div>
             <div>
-              <span className="text-[10px] text-slate-400 uppercase font-bold block">Referencia Bancaria</span>
-              <span className="font-mono font-bold text-slate-800">{payment?.referenceNumber || "S/R (Efectivo/Caja)"}</span>
+              <span className="text-[10px] text-neutral-400 uppercase font-bold block">Referencia Bancaria</span>
+              <span className="font-mono font-bold text-neutral-800">{payment?.referenceNumber || "S/R (Efectivo/Caja)"}</span>
             </div>
             {payment?.exchangeRate && (
               <div>
-                <span className="text-[10px] text-slate-400 uppercase font-bold block">Tasa de Cambio</span>
-                <span className="font-medium text-slate-700">{payment.exchangeRate}</span>
+                <span className="text-[10px] text-neutral-400 uppercase font-bold block">Tasa de Cambio</span>
+                <span className="font-medium text-neutral-700">{payment.exchangeRate}</span>
               </div>
             )}
           </div>
 
           {/* Security Seal & Signature */}
-          <div className="pt-4 border-t border-dashed border-slate-300 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div className="pt-4 border-t border-dashed border-neutral-300 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600">
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <div>
-                <p className="text-xs font-black text-slate-900 uppercase tracking-tight">
+                <p className="text-xs font-black text-neutral-900 uppercase tracking-tight">
                   Sello Digital de Validación
                 </p>
-                <p className="text-[10px] text-slate-400 font-mono">
+                <p className="text-[10px] text-neutral-400 font-mono">
                   HASH: {payment?.id?.toUpperCase()}
                 </p>
                 <p className="text-[10px] text-emerald-600 font-medium">
@@ -271,8 +271,8 @@ export function OfficialReceiptModal({
             </div>
 
             <div className="text-center">
-              <div className="w-36 border-b border-slate-400 mb-1 mx-auto"></div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+              <div className="w-36 border-b border-neutral-400 mb-1 mx-auto"></div>
+              <p className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider">
                 Administración
               </p>
             </div>
@@ -280,21 +280,21 @@ export function OfficialReceiptModal({
         </div>
 
         {/* Modal Footer (Hidden on print) */}
-        <div className="no-print flex items-center justify-between px-6 py-3.5 bg-slate-50 border-t border-slate-200 text-xs">
-          <span className="text-slate-400">
+        <div className="no-print flex items-center justify-between px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 text-xs">
+          <span className="text-neutral-400">
             Documento de comprobación financiera interna.
           </span>
           <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold transition flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-4 h-4 text-emerald-400" />
               <span>Imprimir Recibo</span>
             </button>
             <button
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-medium transition cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-100 text-neutral-700 font-medium transition cursor-pointer"
             >
               Cerrar
             </button>

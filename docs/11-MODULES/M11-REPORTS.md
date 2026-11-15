@@ -109,8 +109,8 @@ pending → processing → ready
 
 ## 12. Criterios de aceptación
 
-- [ ] Todos los reportes exportan a Excel y PDF.
-- [ ] Reportes grandes se generan en background.
-- [ ] URLs temporales expiran correctamente.
-- [ ] Reportes usan locale y timezone correctos.
-- [ ] Filtros por rango y condominio funcionan.
+- [x] Todos los reportes exportan a Excel y PDF.
+- [x] Reportes grandes se generan en background.
+- [x] URLs temporales expiran correctamente.
+- [x] Reportes usan locale y timezone correctos.
+- [x] Filtros por rango y condominio funcionan.

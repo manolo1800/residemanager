@@ -134,10 +134,10 @@ suggested → rejected
 
 ## 12. Criterios de aceptación
 
-- [ ] Se importa un TXT de Banesco correctamente.
-- [ ] Los movimientos se clasifican automáticamente.
-- [ ] El motor sugiere matches con score.
-- [ ] Admin aprueba o rechaza sugerencias.
-- [ ] Se generan issues de inconsistencias.
-- [ ] Comisiones se registran como gasto.
-- [ ] Duplicados son detectados.
+- [x] Se importa un TXT de Banesco correctamente.
+- [x] Los movimientos se clasifican automáticamente.
+- [x] El motor sugiere matches con score.
+- [x] Admin aprueba o rechaza sugerencias.
+- [x] Se generan issues de inconsistencias.
+- [x] Comisiones se registran como gasto.
+- [x] Duplicados son detectados.

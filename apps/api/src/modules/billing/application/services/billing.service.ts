@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from "@nestjs/common";
 import { FeePlanRepository } from "../../infrastructure/repositories/fee-plan.repository";
 import { UnitChargeRepository } from "../../infrastructure/repositories/unit-charge.repository";
@@ -11,12 +12,16 @@ import { CurrencyRateRepository } from "../../infrastructure/repositories/curren
 import { CondominiumsFacade } from "../../../condominiums/condominiums.facade";
 import { PropertiesFacade } from "../../../properties/properties.facade";
 import { RequestContextStore } from "../../../../common/context/request-context";
+import { ExchangeRateService } from "../../../../common/currency/exchange-rate.service";
 import {
   CreateFeePlanRequest,
   UpdateFeePlanRequest,
   GenerateUnitChargesRequest,
   CreateMoraRuleRequest,
   CreateCurrencyRateRequest,
+  SyncCurrencyRateRequest,
+  LiveCurrencyRateQuery,
+  ConvertCurrencyQuery,
 } from "@sgc/contracts";
 
 @Injectable()
@@ -27,7 +32,8 @@ export class BillingService {
     private readonly moraRuleRepo: MoraRuleRepository,
     private readonly currencyRateRepo: CurrencyRateRepository,
     private readonly condoFacade: CondominiumsFacade,
-    private readonly propertiesFacade: PropertiesFacade
+    private readonly propertiesFacade: PropertiesFacade,
+    @Optional() private readonly exchangeRateService?: ExchangeRateService
   ) {}
 
   // 1. Fee Plans
@@ -87,6 +93,7 @@ export class BillingService {
       updatedBy: ctx.userId,
     };
     if (dto.name !== undefined) updateData.name = dto.name;
+    if (dto.type !== undefined) updateData.type = dto.type;
     if (dto.mode !== undefined) updateData.mode = dto.mode;
     if (dto.amount !== undefined) updateData.amount = String(dto.amount);
     if (dto.currency !== undefined) updateData.currency = dto.currency;
@@ -288,6 +295,28 @@ export class BillingService {
     return this.unitChargeRepo.listByCondominium(condominiumId, ctx.tenantId, filters);
   }
 
+  async deleteUnitCharge(id: string) {
+    const ctx = RequestContextStore.getOrThrow();
+    const existing = await this.unitChargeRepo.findById(id, ctx.tenantId);
+    if (!existing) {
+      throw new NotFoundException("Cargo no encontrado");
+    }
+    await this.unitChargeRepo.softDelete(id, ctx.tenantId);
+    return { id, deleted: true };
+  }
+
+  async deleteUnitChargesBulk(ids: string[]) {
+    const ctx = RequestContextStore.getOrThrow();
+    if (!Array.isArray(ids) || ids.length === 0) {
+      throw new BadRequestException("Debe seleccionar al menos un cargo para eliminar");
+    }
+    const deletedRows = await this.unitChargeRepo.softDeleteMany(ids, ctx.tenantId);
+    return {
+      deletedCount: deletedRows.length,
+      deletedIds: deletedRows.map((r) => r.id),
+    };
+  }
+
   // 3. Statement of Account (BR-046)
   async getUnitStatement(unitId: string) {
     const ctx = RequestContextStore.getOrThrow();
@@ -459,5 +488,113 @@ export class BillingService {
   async listCurrencyRates(condominiumId: string) {
     const ctx = RequestContextStore.getOrThrow();
     return this.currencyRateRepo.listByCondominium(condominiumId, ctx.tenantId);
+  }
+
+  getSupportedExchangePairs() {
+    if (!this.exchangeRateService) {
+      return [];
+    }
+    return this.exchangeRateService.getSupportedPairs();
+  }
+
+  async getLiveExchangeRate(query: LiveCurrencyRateQuery) {
+    const fromCurrency = query.fromCurrency.toUpperCase();
+    const toCurrency = query.toCurrency.toUpperCase();
+
+    if (this.exchangeRateService) {
+      try {
+        return await this.exchangeRateService.getQuote(fromCurrency, toCurrency, {
+          forceRefresh: query.forceRefresh,
+        });
+      } catch (err) {
+        if (!query.condominiumId) {
+          throw err;
+        }
+      }
+    }
+
+    if (query.condominiumId) {
+      const ctx = RequestContextStore.getOrThrow();
+      const stored = await this.currencyRateRepo.findLatest(
+        query.condominiumId,
+        ctx.tenantId,
+        fromCurrency,
+        toCurrency
+      );
+      if (stored) {
+        return {
+          fromCurrency: stored.fromCurrency,
+          toCurrency: stored.toCurrency,
+          rate: Number(stored.rate),
+          rateFormatted: String(stored.rate),
+          source: stored.source || "Base de Datos",
+          provider: "database-fallback",
+          fetchedAt: stored.createdAt.toISOString(),
+          isInverse: false,
+          cached: true,
+        };
+      }
+    }
+
+    throw new NotFoundException(
+      `No se encontró tasa de cambio disponible para ${fromCurrency} -> ${toCurrency}`
+    );
+  }
+
+  async syncCurrencyRateFromProvider(dto: SyncCurrencyRateRequest) {
+    const ctx = RequestContextStore.getOrThrow();
+    const condo = await this.condoFacade.getCondominiumById(dto.condominiumId, ctx.tenantId);
+    if (!condo) {
+      throw new NotFoundException("Condominio no encontrado");
+    }
+
+    if (!this.exchangeRateService) {
+      throw new BadRequestException("El servicio de integración de tasas de cambio no está disponible");
+    }
+
+    const fromCurrency = (dto.fromCurrency || "USD").toUpperCase();
+    const toCurrency = (dto.toCurrency || "VES").toUpperCase();
+
+    const quote = await this.exchangeRateService.getQuote(fromCurrency, toCurrency, {
+      forceRefresh: true,
+    });
+
+    const effectiveDate = dto.effectiveDate || new Date().toISOString().split("T")[0];
+
+    const created = await this.currencyRateRepo.create({
+      tenantId: ctx.tenantId,
+      condominiumId: dto.condominiumId,
+      fromCurrency: quote.fromCurrency,
+      toCurrency: quote.toCurrency,
+      rate: quote.rateFormatted,
+      source: quote.source,
+      effectiveDate,
+    });
+
+    return {
+      ...created,
+      quote,
+    };
+  }
+
+  async convertCurrencyAmount(query: ConvertCurrencyQuery) {
+    const quote = await this.getLiveExchangeRate({
+      fromCurrency: query.fromCurrency,
+      toCurrency: query.toCurrency,
+      condominiumId: query.condominiumId,
+      forceRefresh: query.forceRefresh ?? false,
+    });
+
+    const converted = query.amount * quote.rate;
+    return {
+      amount: query.amount.toFixed(2),
+      fromCurrency: quote.fromCurrency,
+      toCurrency: quote.toCurrency,
+      convertedAmount: converted.toFixed(2),
+      exchangeRate: quote.rateFormatted,
+      source: quote.source,
+      provider: quote.provider,
+      fetchedAt: quote.fetchedAt,
+    };
   }
 }

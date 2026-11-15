@@ -9,7 +9,7 @@ export type UnitStatus = z.infer<typeof unitStatusSchema>;
 
 export const createUnitRequestSchema = z.object({
   structureId: uuidSchema.optional().nullable(),
-  code: z.string().min(1).max(50),
+  code: z.string().min(1).max(50).optional().nullable(),
   floor: z.number().int().optional().nullable(),
   type: unitTypeSchema.default("apartment"),
   areaM2: z.union([z.number(), z.string()]).optional().nullable(),
@@ -28,7 +28,7 @@ export const unitResponseSchema = z.object({
   condominiumId: uuidSchema,
   structureId: uuidSchema.nullable().optional(),
   structureName: z.string().nullable().optional(),
-  code: z.string(),
+  code: z.string().nullable(),
   floor: z.number().int().nullable().optional(),
   type: unitTypeSchema,
   areaM2: z.string().nullable().optional(),

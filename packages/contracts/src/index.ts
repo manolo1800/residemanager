@@ -16,3 +16,8 @@ export * from "./billing.contract";
 export * from "./payment.contract";
 export * from "./expense.contract";
 export * from "./staff-payroll.contract";
+export * from "./audit.contract";
+export * from "./bank-reconciliation.contract";
+export * from "./community.contract";
+export * from "./reports.contract";
+

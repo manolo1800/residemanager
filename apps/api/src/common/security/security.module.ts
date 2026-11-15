@@ -3,6 +3,7 @@ import { JwtModule } from "@nestjs/jwt";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { PasswordService } from "./password.service";
 import { TokenService } from "./token.service";
+import { EmailService } from "../email/email.service";
 import { JwtAuthGuard } from "../guards/jwt-auth.guard";
 import { PermissionsGuard } from "../guards/permissions.guard";
 
@@ -25,12 +26,14 @@ import { PermissionsGuard } from "../guards/permissions.guard";
   providers: [
     PasswordService,
     TokenService,
+    EmailService,
     JwtAuthGuard,
     PermissionsGuard,
   ],
   exports: [
     PasswordService,
     TokenService,
+    EmailService,
     JwtAuthGuard,
     PermissionsGuard,
     JwtModule,

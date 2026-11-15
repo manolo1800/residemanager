@@ -1,11 +1,15 @@
-import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { TenantRepository } from "../../infrastructure/repositories/tenant.repository";
+import { ProvisioningService } from "./provisioning.service";
 import { CreateTenantRequest, UpdateTenantRequest } from "@sgc/contracts";
 import * as crypto from "crypto";
 
 @Injectable()
 export class TenantService {
-  constructor(private readonly tenantRepo: TenantRepository) {}
+  constructor(
+    private readonly tenantRepo: TenantRepository,
+    @Optional() private readonly provisioningService?: ProvisioningService
+  ) {}
 
   async listTenants() {
     return this.tenantRepo.findAll();
@@ -50,6 +54,17 @@ export class TenantService {
       if (existing) {
         throw new BadRequestException(`El slug '${slug}' ya se encuentra en uso`);
       }
+    }
+
+    if (this.provisioningService) {
+      const provisioned = await this.provisioningService.provisionTenant({
+        nombreEmpresa: dto.name,
+        subdominio: slug,
+        primaryLocale: dto.primaryLocale,
+        primaryTimezone: dto.primaryTimezone,
+        dateFormat: dto.dateFormat,
+      });
+      return this.tenantRepo.findById(provisioned.tenant.id);
     }
 
     return this.tenantRepo.create({

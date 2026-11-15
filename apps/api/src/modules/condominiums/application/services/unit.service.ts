@@ -57,11 +57,20 @@ export class UnitService {
     const ctx = RequestContextStore.getOrThrow();
     await this.ensureCondoExists(condominiumId, ctx.tenantId);
 
-    const existing = await this.unitRepo.findByCode(dto.code, condominiumId, ctx.tenantId);
-    if (existing) {
-      throw new BadRequestException(
-        `Ya existe una unidad con la nomenclatura/código '${dto.code}' en este condominio`
+    const normalizedCode = dto.code && dto.code.trim().length > 0 ? dto.code.trim() : null;
+
+    if (normalizedCode) {
+      const existing = await this.unitRepo.findByCode(
+        normalizedCode,
+        condominiumId,
+        ctx.tenantId,
+        dto.structureId
       );
+      if (existing) {
+        throw new BadRequestException(
+          `Ya existe una unidad con la nomenclatura/código '${normalizedCode}' en esta estructura/condominio`
+        );
+      }
     }
 
     if (dto.structureId) {
@@ -75,7 +84,7 @@ export class UnitService {
       tenantId: ctx.tenantId,
       condominiumId,
       structureId: dto.structureId || null,
-      code: dto.code.trim(),
+      code: normalizedCode,
       floor: dto.floor ?? null,
       type: dto.type,
       areaM2: dto.areaM2 ? String(dto.areaM2) : null,
@@ -86,10 +95,18 @@ export class UnitService {
 
   async updateUnit(condominiumId: string, id: string, dto: UpdateUnitRequest) {
     const ctx = RequestContextStore.getOrThrow();
-    await this.getUnit(condominiumId, id);
+    const currentUnit = await this.getUnit(condominiumId, id);
 
-    if (dto.code) {
-      const existing = await this.unitRepo.findByCode(dto.code, condominiumId, ctx.tenantId);
+    const targetStructureId =
+      dto.structureId !== undefined ? dto.structureId : currentUnit.structureId;
+
+    if (dto.code && dto.code.trim().length > 0) {
+      const existing = await this.unitRepo.findByCode(
+        dto.code.trim(),
+        condominiumId,
+        ctx.tenantId,
+        targetStructureId
+      );
       if (existing && existing.id !== id) {
         throw new BadRequestException(`Ya existe una unidad con el código '${dto.code}'`);
       }
@@ -103,7 +120,9 @@ export class UnitService {
     }
 
     return this.unitRepo.update(id, condominiumId, ctx.tenantId, {
-      ...(dto.code ? { code: dto.code.trim() } : {}),
+      ...(dto.code !== undefined
+        ? { code: dto.code && dto.code.trim().length > 0 ? dto.code.trim() : null }
+        : {}),
       ...(dto.structureId !== undefined ? { structureId: dto.structureId } : {}),
       ...(dto.floor !== undefined ? { floor: dto.floor } : {}),
       ...(dto.type ? { type: dto.type } : {}),

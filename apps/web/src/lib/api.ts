@@ -50,6 +50,9 @@ export async function getAuthToken(): Promise<string> {
 
     if (typeof window !== "undefined" && cachedToken) {
       localStorage.setItem("sgc_token", cachedToken);
+      if (data.tenant) {
+        localStorage.setItem("sgc_tenant", JSON.stringify(data.tenant));
+      }
     }
 
     return cachedToken!;
@@ -69,9 +72,20 @@ export async function fetchApi<T>(
 
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
+
+  // Only set Content-Type: application/json if there is a body, it is not FormData,
+  // and Content-Type is not already defined in headers
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && options.body !== null && !isFormData && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const currentTenant = getCurrentTenant();
+  if (currentTenant?.id) {
+    headers["x-tenant-id"] = currentTenant.id;
+  }
 
   if (condominiumId) {
     headers["x-condominium-id"] = condominiumId;
@@ -90,9 +104,22 @@ export async function fetchApi<T>(
     headers,
   });
 
-  const json = await res.json();
+  if (res.status === 204) {
+    return {} as T;
+  }
+
+  const text = await res.text();
+  let json: any = {};
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = { message: text };
+    }
+  }
+
   if (!res.ok) {
-    throw new Error(json.message || "Error en la petición");
+    throw new Error(json.message || `Error en la petición (${res.status})`);
   }
   return json;
 }
@@ -132,9 +159,34 @@ export function getCurrentUser(): any | null {
   return null;
 }
 
+export function setCurrentTenant(tenant: any | null) {
+  if (typeof window !== "undefined") {
+    if (tenant) {
+      localStorage.setItem("sgc_tenant", JSON.stringify(tenant));
+    } else {
+      localStorage.removeItem("sgc_tenant");
+    }
+  }
+}
+
+export function getCurrentTenant(): any | null {
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem("sgc_tenant");
+    if (raw) {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
 export function logout() {
   setAuthToken(null);
   setCurrentUser(null);
+  setCurrentTenant(null);
   if (typeof window !== "undefined") {
     window.location.href = "/";
   }

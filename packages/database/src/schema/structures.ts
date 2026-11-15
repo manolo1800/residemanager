@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, integer, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, integer, boolean, timestamp, index } from "drizzle-orm/pg-core";
 import { tenants } from "./tenants";
 import { condominiums } from "./condominiums";
 
@@ -15,6 +15,10 @@ export const condoStructures = pgTable(
     name: varchar("name", { length: 255 }).notNull(),
     kind: varchar("kind", { length: 20 }).notNull(), // 'building' | 'block' | 'stage'
     floors: integer("floors"),
+    housingCount: integer("housing_count").notNull().default(1),
+    numberingType: varchar("numbering_type", { length: 50 }),
+    hasPrivateParking: boolean("has_private_parking").notNull().default(false),
+    parkingSpotsPerOwner: integer("parking_spots_per_owner").notNull().default(0),
     position: integer("position").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

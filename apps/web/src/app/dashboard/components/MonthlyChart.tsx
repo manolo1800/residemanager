@@ -1,79 +1,67 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  Tooltip,
-  Cell,
-} from "recharts";
-import { ChevronDown, Download } from "lucide-react";
+import { Download } from "lucide-react";
 
 interface MonthlyData {
   month: string;
+  val: number; // percentage fill for bar track
+  available: number;
   spent: number;
-  pctUsed: number;
-  budget: number;
 }
 
-const DEFAULT_DATA: MonthlyData[] = [
-  { month: "Jan", spent: 3480, pctUsed: 30, budget: 11600 },
-  { month: "Feb", spent: 5220, pctUsed: 45, budget: 11600 },
-  { month: "Mar", spent: 4060, pctUsed: 35, budget: 11600 },
-  { month: "Apr", spent: 6960, pctUsed: 60, budget: 11600 },
-  { month: "May", spent: 4640, pctUsed: 40, budget: 11600 },
-  { month: "Jun", spent: 8700, pctUsed: 75, budget: 11600 },
-  { month: "Jul", spent: 8320, pctUsed: 85, budget: 11600 },
-  { month: "Aug", spent: 5800, pctUsed: 50, budget: 11600 },
-  { month: "Sep", spent: 7540, pctUsed: 65, budget: 11600 },
-  { month: "Oct", spent: 5220, pctUsed: 45, budget: 11600 },
-  { month: "Nov", spent: 6380, pctUsed: 55, budget: 11600 },
-  { month: "Dec", spent: 8120, pctUsed: 70, budget: 11600 },
+const MONTHS_DATA: MonthlyData[] = [
+  { month: "Jan", val: 0, available: 0, spent: 0 },
+  { month: "Feb", val: 0, available: 0, spent: 0 },
+  { month: "Mar", val: 0, available: 0, spent: 0 },
+  { month: "Apr", val: 0, available: 0, spent: 0 },
+  { month: "May", val: 0, available: 0, spent: 0 },
+  { month: "Jun", val: 0, available: 0, spent: 0 },
+  { month: "Jul", val: 0, available: 0, spent: 0 },
+  { month: "Aug", val: 0, available: 0, spent: 0 },
+  { month: "Sep", val: 0, available: 0, spent: 0 },
+  { month: "Oct", val: 0, available: 0, spent: 0 },
+  { month: "Nov", val: 0, available: 0, spent: 0 },
+  { month: "Dec", val: 0, available: 0, spent: 0 },
 ];
 
 interface MonthlyChartProps {
   currencySymbol?: string;
   availableAmount?: number;
+  spentAmount?: number;
 }
 
 export function MonthlyChart({
   currencySymbol = "$",
-  availableAmount = 3280,
+  availableAmount = 0,
+  spentAmount = 0,
 }: MonthlyChartProps) {
-  const [activeIndex, setActiveIndex] = useState<number>(6); // Julio por defecto
+  const currentMonthIdx = new Date().getMonth();
+  const [activeIndex, setActiveIndex] = useState<number>(currentMonthIdx);
   const [period, setPeriod] = useState<"Yearly" | "Monthly">("Yearly");
 
-  const currentYear = new Date().getFullYear();
+  const totalMonthFlow = availableAmount + spentAmount;
+  const activeValPct =
+    totalMonthFlow > 0 ? Math.min(100, Math.round((spentAmount / totalMonthFlow) * 100)) : 0;
 
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      const data: MonthlyData = payload[0].payload;
-      return (
-        <div className="bg-[#1e293b] text-white p-3 rounded-xl shadow-2xl text-xs space-y-1 border border-slate-700/80 pointer-events-none relative">
-          <div className="inline-block bg-white/20 text-[10px] font-semibold px-2 py-0.5 rounded-md">
-            {data.pctUsed}% Usado
-          </div>
-          <div className="font-bold text-sm text-white">
-            {currencySymbol}
-            {data.spent.toLocaleString()} gastado
-          </div>
-          <div className="text-[10px] text-slate-300">
-            para {data.month} {currentYear}
-          </div>
-          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-[#1e293b] rotate-45 border-r border-b border-slate-700" />
-        </div>
-      );
-    }
-    return null;
-  };
+  const chartData = MONTHS_DATA.map((item, idx) =>
+    idx === currentMonthIdx
+      ? {
+          ...item,
+          available: availableAmount,
+          spent: spentAmount,
+          val: activeValPct,
+        }
+      : item
+  );
+
+  const currentAvailable = chartData[activeIndex]?.available ?? 0;
 
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between h-full">
+    <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between h-full">
       <div>
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-base font-semibold text-slate-800">
+        <div className="flex items-center justify-between">
+          <h3 className="text-[15px] font-semibold text-neutral-950 m-0">
             Resumen mensual
           </h3>
           <div className="flex items-center gap-2">
@@ -81,59 +69,82 @@ export function MonthlyChart({
               onClick={() =>
                 setPeriod((p) => (p === "Yearly" ? "Monthly" : "Yearly"))
               }
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1 transition"
+              className="bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200 rounded-lg px-3 py-1.5 text-[11px] font-medium text-neutral-900 transition cursor-pointer flex items-center gap-1 select-none"
             >
-              {period} <ChevronDown className="w-3.5 h-3.5" />
+              {period} ⌄
             </button>
             <button
-              title="Descargar reporte"
-              className="bg-slate-100 hover:bg-slate-200 text-slate-600 p-1.5 rounded-lg transition"
+              onClick={() => {
+                const csvData =
+                  "Mes,Disponible,Gastado,Porcentaje\n" +
+                  chartData.map(
+                    (d) => `${d.month},${d.available},${d.spent},${d.val}%`
+                  ).join("\n");
+                const blob = new Blob([csvData], { type: "text/csv" });
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = `resumen-mensual-${period.toLowerCase()}.csv`;
+                a.click();
+                window.URL.revokeObjectURL(url);
+              }}
+              title="Descargar reporte mensual"
+              aria-label="Descargar"
+              className="w-[30px] h-[30px] rounded-lg bg-neutral-100 hover:bg-neutral-200/80 border border-neutral-200 flex items-center justify-center text-neutral-900 transition cursor-pointer select-none"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-[14px] h-[14px]" />
             </button>
           </div>
         </div>
 
-        <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-4">
+        <div className="text-[28px] font-semibold tracking-tight text-neutral-950 mt-4 leading-tight">
           {currencySymbol}
-          {availableAmount.toLocaleString()}{" "}
-          <span className="text-sm font-medium text-slate-500">disponible</span>
+          {currentAvailable.toLocaleString()}{" "}
+          <small className="text-[11px] text-neutral-500 font-normal ml-1">
+            disponible
+          </small>
         </div>
       </div>
 
-      <div className="w-full flex-1 min-h-[220px] pt-2">
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={DEFAULT_DATA}
-            margin={{ top: 10, right: 0, left: 0, bottom: 0 }}
-          >
-            <XAxis
-              dataKey="month"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fontSize: 11, fill: "#64748b" }}
-            />
-            <Tooltip
-              content={<CustomTooltip />}
-              cursor={{ fill: "rgba(226, 232, 240, 0.4)", radius: 6 }}
-            />
-            <Bar
-              dataKey="spent"
-              radius={[6, 6, 0, 0]}
-              onClick={(_, index) => setActiveIndex(index)}
-              onMouseEnter={(_, index) => setActiveIndex(index)}
+      {/* Modern Capsule Track Bars */}
+      <div className="flex gap-2 sm:gap-2.5 h-[150px] mt-6 items-stretch">
+        {chartData.map((item, index) => {
+          const isSelected = index === activeIndex;
+          return (
+            <button
+              key={item.month}
+              type="button"
+              onClick={() => setActiveIndex(index)}
+              className="flex-1 flex flex-col items-center gap-2 min-w-0 border-0 bg-transparent p-0 cursor-pointer group focus:outline-none"
+              title={`${item.month}: ${currencySymbol}${item.available.toLocaleString()} disponible (${item.val}% gastado)`}
+              aria-label={item.month}
             >
-              {DEFAULT_DATA.map((_, index) => (
-                <Cell
-                  key={`cell-${index}`}
-                  fill={index === activeIndex ? "#1e293b" : "#e2e8f0"}
-                  className="transition-colors duration-200 cursor-pointer"
+              <div
+                className={`flex-1 w-full max-w-[26px] bg-neutral-100 border border-neutral-200/60 rounded-[9px] flex items-end overflow-hidden transition-all duration-200 ${
+                  isSelected ? "opacity-100 ring-2 ring-neutral-950/20" : "opacity-65 group-hover:opacity-90"
+                }`}
+              >
+                <i
+                  className={`block w-full rounded-[9px] transition-all duration-500 ${
+                    isSelected ? "bg-neutral-950" : "bg-neutral-300"
+                  }`}
+                  style={{ height: `${item.val}%` }}
                 />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
+              </div>
+              <span
+                className={`text-[9px] transition-colors leading-none ${
+                  isSelected
+                    ? "text-neutral-950 font-bold"
+                    : "text-neutral-500 font-medium group-hover:text-neutral-900"
+                }`}
+              >
+                {item.month}
+              </span>
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </article>
   );
 }
+

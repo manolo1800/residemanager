@@ -26,5 +26,42 @@
     "success": "Operación completada con éxito.",
     "error": "Ocurrió un error inesperado.",
     "notFound": "Elemento no encontrado."
+  },
+  "reports": {
+    "title": "Reportes y Finanzas",
+    "unitStatement": "Estado de Cuenta",
+    "morosity": "Morosidad",
+    "incomeExpenses": "Ingresos vs Egresos",
+    "budget": "Presupuesto vs Real",
+    "reconciliation": "Conciliación y Discrepancias",
+    "supplierPayables": "Cuentas por Pagar",
+    "pendingData": "Pagos Pendientes de Datos",
+    "exportExcel": "Exportar Excel",
+    "exportPdf": "Exportar PDF",
+    "exportCsv": "Exportar CSV",
+    "totalDebtors": "Total Deudores",
+    "totalDebt": "Deuda Total",
+    "netBalance": "Balance Neto",
+    "aging": "Antigüedad de Deuda"
+  },
+  "passwordRecovery": {
+    "title": "Recuperar Contraseña",
+    "forgotLink": "¿Olvidaste tu contraseña?",
+    "sendCode": "Enviar Código de 8 Caracteres",
+    "resendCode": "Reenviar código",
+    "codeLabel": "Código de Verificación (8 caracteres)",
+    "remainingTime": "Tiempo restante de validez",
+    "validityInfo": "Validez total del token: 15 minutos",
+    "expired": "El código ha expirado",
+    "newPassword": "Nueva Contraseña",
+    "confirmPassword": "Confirmar Nueva Contraseña",
+    "resetButton": "Restablecer Contraseña"
+  },
+  "currencyExchange": {
+    "syncRate": "Sincronizar USD/VES (API)",
+    "syncSuccess": "Tasa USD/VES sincronizada exitosamente desde el proveedor",
+    "syncError": "Error al sincronizar la tasa de cambio desde el API",
+    "liveRate": "Tasa en Vivo",
+    "sourceApi": "API USD/VES"
   }
 }

@@ -26,6 +26,12 @@ import {
   ShieldCheck,
   AlertCircle,
   PieChart as PieChartIcon,
+  Settings,
+  Tag,
+  Edit2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
 
@@ -73,9 +79,16 @@ export function ExpensesSuppliersView({
   const [showCreateSupplierModal, setShowCreateSupplierModal] = useState<boolean>(false);
   const [showCreateInvoiceModal, setShowCreateInvoiceModal] = useState<boolean>(false);
   const [showPayInvoiceModal, setShowPayInvoiceModal] = useState<boolean>(false);
+  const [showCategorySettingsModal, setShowCategorySettingsModal] = useState<boolean>(false);
   const [selectedInvoiceToPay, setSelectedInvoiceToPay] = useState<any>(null);
 
   // Form states
+  const [categoryForm, setCategoryForm] = useState({
+    name: "",
+    description: "",
+    color: "blue",
+  });
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
   const [expenseForm, setExpenseForm] = useState({
     categoryId: "",
     supplierId: "",
@@ -98,6 +111,7 @@ export function ExpensesSuppliersView({
     alertThresholdPct: "80",
     notes: "",
   });
+  const [editingBudgetId, setEditingBudgetId] = useState<string | null>(null);
 
   const [supplierForm, setSupplierForm] = useState({
     name: "",
@@ -151,10 +165,18 @@ export function ExpensesSuppliersView({
 
       if (catsRes.status === "fulfilled") setCategories(catsRes.value || []);
       if (expsRes.status === "fulfilled") setExpenses(expsRes.value || []);
-      if (bgRes.status === "fulfilled") setBudgetsSummary(bgRes.value || null);
+      if (bgRes.status === "fulfilled") {
+        setBudgetsSummary(bgRes.value || null);
+      } else {
+        console.warn("Error al cargar resumen de presupuestos:", bgRes.reason);
+      }
       if (suppsRes.status === "fulfilled") setSuppliers(suppsRes.value || []);
       if (invsRes.status === "fulfilled") setInvoices(invsRes.value || []);
-      if (cfRes.status === "fulfilled") setCashflow(cfRes.value || null);
+      if (cfRes.status === "fulfilled") {
+        setCashflow(cfRes.value || null);
+      } else {
+        console.warn("Error al cargar flujo de caja:", cfRes.reason);
+      }
     } catch (err: any) {
       console.error("Error loading expenses data:", err);
       notify("Error cargando los datos de gastos y proveedores.");
@@ -218,8 +240,8 @@ export function ExpensesSuppliersView({
     }
   };
 
-  // Handle Create Budget
-  const handleCreateBudget = async (e: React.FormEvent) => {
+  // Handle Create or Update Budget
+  const handleSaveBudget = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!budgetForm.categoryId || !budgetForm.amount) {
       notify("Seleccione categoría y monto del presupuesto.");
@@ -227,24 +249,82 @@ export function ExpensesSuppliersView({
     }
     setIsSubmitting(true);
     try {
-      await fetchApi("/budgets", {
+      if (editingBudgetId) {
+        await fetchApi(`/budgets/${editingBudgetId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            amount: budgetForm.amount,
+            currency: budgetForm.currency,
+            alertThresholdPct: budgetForm.alertThresholdPct || "80",
+            notes: budgetForm.notes || null,
+          }),
+        });
+        notify("Presupuesto actualizado exitosamente.");
+      } else {
+        await fetchApi("/budgets", {
+          method: "POST",
+          body: JSON.stringify({
+            condominiumId: condoDetails.id,
+            categoryId: budgetForm.categoryId,
+            period: budgetForm.period || period,
+            amount: budgetForm.amount,
+            currency: budgetForm.currency,
+            alertThresholdPct: budgetForm.alertThresholdPct || "80",
+            notes: budgetForm.notes || null,
+          }),
+        });
+        notify("Presupuesto fijado exitosamente.");
+      }
+
+      setShowCreateBudgetModal(false);
+      setEditingBudgetId(null);
+      loadData();
+    } catch (err: any) {
+      notify(err.message || "Error al guardar el presupuesto.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Delete Budget
+  const handleDeleteBudget = async (id: string, categoryName: string) => {
+    if (!confirm(`¿Está seguro de eliminar el presupuesto de "${categoryName}" para el período ${period}?`)) {
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      await fetchApi(`/budgets/${id}`, {
+        method: "DELETE",
+      });
+      notify("Presupuesto eliminado exitosamente.");
+      loadData();
+    } catch (err: any) {
+      notify(err.message || "Error al eliminar el presupuesto.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Copy Budgets From Previous Month
+  const handleCopyPreviousBudgets = async () => {
+    const [y, m] = period.split("-").map(Number);
+    const prevDate = new Date(Date.UTC(y, m - 2, 1));
+    const prevPeriod = prevDate.toISOString().slice(0, 7);
+
+    setIsSubmitting(true);
+    try {
+      const res: any = await fetchApi("/budgets/copy", {
         method: "POST",
         body: JSON.stringify({
           condominiumId: condoDetails.id,
-          categoryId: budgetForm.categoryId,
-          period: budgetForm.period || period,
-          amount: budgetForm.amount,
-          currency: budgetForm.currency,
-          alertThresholdPct: budgetForm.alertThresholdPct || "80",
-          notes: budgetForm.notes || null,
+          fromPeriod: prevPeriod,
+          toPeriod: period,
         }),
       });
-
-      notify("Presupuesto fijado exitosamente.");
-      setShowCreateBudgetModal(false);
+      notify(`Se copiaron ${res?.copiedCount || 0} presupuestos desde ${prevPeriod}.`);
       loadData();
     } catch (err: any) {
-      notify(err.message || "Error al fijar el presupuesto.");
+      notify(err.message || "Error al copiar presupuestos del período anterior.");
     } finally {
       setIsSubmitting(false);
     }
@@ -376,6 +456,70 @@ export function ExpensesSuppliersView({
     }
   };
 
+  // Handle Save / Update Category
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!categoryForm.name.trim()) {
+      notify("El nombre de la categoría es obligatorio.");
+      return;
+    }
+    setIsSubmitting(true);
+    try {
+      if (editingCategoryId) {
+        await fetchApi(`/expense-categories/${editingCategoryId}`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            name: categoryForm.name.trim(),
+            description: categoryForm.description.trim() || null,
+            color: categoryForm.color,
+          }),
+        });
+        notify("Categoría actualizada correctamente.");
+      } else {
+        await fetchApi("/expense-categories", {
+          method: "POST",
+          body: JSON.stringify({
+            condominiumId: condoDetails.id,
+            name: categoryForm.name.trim(),
+            description: categoryForm.description.trim() || null,
+            color: categoryForm.color,
+          }),
+        });
+        notify("Categoría creada exitosamente.");
+      }
+      setCategoryForm({ name: "", description: "", color: "blue" });
+      setEditingCategoryId(null);
+      // Reload categories list
+      const updatedCats = await fetchApi<any[]>(`/expense-categories?condominiumId=${condoDetails.id}`);
+      setCategories(updatedCats || []);
+    } catch (err: any) {
+      notify(err.message || "Error al guardar la categoría.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // Handle Delete Category
+  const handleDeleteCategory = async (id: string, isSystem: boolean) => {
+    if (isSystem) {
+      notify("Las categorías del sistema no pueden eliminarse.");
+      return;
+    }
+    if (!confirm("¿Seguro que deseas eliminar esta categoría? Los gastos existentes conservarán su registro.")) {
+      return;
+    }
+    try {
+      await fetchApi(`/expense-categories/${id}`, {
+        method: "DELETE",
+      });
+      notify("Categoría eliminada.");
+      const updatedCats = await fetchApi<any[]>(`/expense-categories?condominiumId=${condoDetails.id}`);
+      setCategories(updatedCats || []);
+    } catch (err: any) {
+      notify(err.message || "Error al eliminar categoría.");
+    }
+  };
+
   // Filtered expenses
   const filteredExpenses = useMemo(() => {
     return expenses.filter((exp) => {
@@ -422,38 +566,28 @@ export function ExpensesSuppliersView({
   }, [invoices, invoiceStatusFilter]);
 
   return (
-    <div className="space-y-6">
-      {/* ================= HEADER & KPI SECTION ================= */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 border border-white/10 rounded-2xl p-6 shadow-xl backdrop-blur-md relative overflow-hidden">
-        {/* Subtle decorative glow */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-80 h-80 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none" />
+    <div className="space-y-6 animate-in fade-in duration-300">
+      {/* ================= HEADER HERO BANNER ================= */}
+      <div className="bg-[#0A0A0A] rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-neutral-800">
+        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-80 h-80 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 -ml-10 -mb-10 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <span className="p-2 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                <TrendingDown className="w-6 h-6" />
-              </span>
-              <div>
-                <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-2">
-                  Gastos, Proveedores y Presupuestos
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold border border-rose-500/30">
-                    Fase 6
-                  </span>
-                </h1>
-                <p className="text-xs text-white/70 mt-0.5">
-                  Control exhaustivo de egresos, cuentas por pagar a proveedores y ejecución presupuestaria
-                </p>
-              </div>
-            </div>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Gastos Operativos, Proveedores y Presupuestos
+            </h1>
+            <p className="text-neutral-300 text-sm max-w-2xl leading-relaxed">
+              Control exhaustivo de egresos ordinarios y extraordinarios, cuentas por pagar a proveedores (BR-040),
+              ejecución presupuestaria con alertas de umbral (BR-039) e integración de comisiones bancarias (BR-022).
+            </p>
           </div>
 
           {/* Period selector & Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center gap-2 bg-white/10 border border-white/15 px-3 py-1.5 rounded-xl text-white text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-white/10 border border-white/20 px-3.5 py-2 rounded-xl text-white text-xs backdrop-blur-md">
               <Calendar className="w-3.5 h-3.5 text-indigo-300" />
-              <span className="font-semibold text-white/80">Período:</span>
+              <span className="font-semibold text-neutral-300">Período:</span>
               <input
                 type="month"
                 value={period}
@@ -463,17 +597,8 @@ export function ExpensesSuppliersView({
             </div>
 
             <button
-              onClick={loadData}
-              disabled={loading}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition border border-white/15 cursor-pointer"
-              title="Recargar datos"
-            >
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-rose-300" : ""}`} />
-            </button>
-
-            <button
               onClick={() => setShowCreateExpenseModal(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-lg shadow-rose-900/30 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl font-medium shadow-lg shadow-rose-600/30 transition-all text-xs active:scale-95 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Registrar Gasto
@@ -481,207 +606,237 @@ export function ExpensesSuppliersView({
 
             <button
               onClick={() => setShowCreateInvoiceModal(true)}
-              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-900/30 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white rounded-xl font-medium shadow-sm transition-all text-xs active:scale-95 cursor-pointer"
             >
               <FileText className="w-4 h-4" />
               Factura Proveedor
             </button>
-          </div>
-        </div>
 
-        {/* 4 HERO KPI CARDS */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-6">
-          {/* KPI 1: Ingresos vs Egresos (Flujo de Caja) */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-white/70">
-              <span className="font-medium">Balance Operativo Mes</span>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                  (cashflow?.netBalance ?? 0) >= 0
-                    ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                    : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                }`}
-              >
-                {(cashflow?.netBalance ?? 0) >= 0 ? "Superávit (+)" : "Déficit (-)"}
-              </span>
-            </div>
-            <div className="mt-2 text-2xl font-black text-white">
-              ${Number(cashflow?.netBalance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-            </div>
-            <div className="mt-1 flex items-center justify-between text-[11px] text-white/60">
-              <span className="flex items-center gap-1 text-emerald-300">
-                <TrendingUp className="w-3 h-3" /> Cobrado: ${Number(cashflow?.totalIncome ?? 0).toFixed(2)}
-              </span>
-              <span className="flex items-center gap-1 text-rose-300">
-                <TrendingDown className="w-3 h-3" /> Gastado: ${Number(cashflow?.totalExpenses ?? 0).toFixed(2)}
-              </span>
-            </div>
-          </div>
+            <button
+              onClick={() => {
+                setEditingCategoryId(null);
+                setCategoryForm({ name: "", description: "", color: "blue" });
+                setShowCategorySettingsModal(true);
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl font-medium backdrop-blur-md transition-all text-xs active:scale-95 cursor-pointer"
+              title="Configurar y crear categorías de egresos"
+            >
+              <Settings className="w-4 h-4 text-purple-300" />
+              Categorías
+            </button>
 
-          {/* KPI 2: Presupuesto y Consumo Global */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-white/70">
-              <span className="font-medium">Presupuesto Mensual</span>
-              <span className="text-[10px] text-indigo-300 font-bold">
-                {budgetsSummary?.globalPercentage ?? 0}% Consumido
-              </span>
-            </div>
-            <div className="mt-2 text-2xl font-black text-white">
-              ${Number(budgetsSummary?.totalSpent ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-              <span className="text-xs text-white/50 font-normal ml-1">
-                / ${Number(budgetsSummary?.totalBudgeted ?? 0).toFixed(2)}
-              </span>
-            </div>
-            {/* Progress bar */}
-            <div className="mt-2 w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-500 ${
-                  (budgetsSummary?.globalPercentage ?? 0) >= 100
-                    ? "bg-rose-500"
-                    : (budgetsSummary?.globalPercentage ?? 0) >= 80
-                    ? "bg-amber-400"
-                    : "bg-emerald-400"
-                }`}
-                style={{ width: `${Math.min(100, budgetsSummary?.globalPercentage ?? 0)}%` }}
-              />
-            </div>
-          </div>
-
-          {/* KPI 3: Cuentas por Pagar (Proveedores) */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-white/70">
-              <span className="font-medium">Cuentas por Pagar</span>
-              {cashflow?.overdueInvoicesCount > 0 ? (
-                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold border border-rose-500/30">
-                  <AlertTriangle className="w-3 h-3" /> {cashflow.overdueInvoicesCount} Vencidas
-                </span>
-              ) : (
-                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
-                  Al día
-                </span>
-              )}
-            </div>
-            <div className="mt-2 text-2xl font-black text-white">
-              ${Number(cashflow?.totalAccountsPayable ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-            </div>
-            <div className="mt-1 text-[11px] text-white/60">
-              {cashflow?.overdueAmount > 0 ? (
-                <span className="text-rose-300 font-semibold">
-                  ${Number(cashflow.overdueAmount).toFixed(2)} con vencimiento pasado
-                </span>
-              ) : (
-                <span>Créditos comerciales vigentes</span>
-              )}
-            </div>
-          </div>
-
-          {/* KPI 4: Directorio y Comisiones Bancarias */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-xs text-white/70">
-              <span className="font-medium">Directorio y Comisiones</span>
-              <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold border border-purple-500/30">
-                BR-022 / BR-038
-              </span>
-            </div>
-            <div className="mt-2 text-2xl font-black text-white flex items-center justify-between">
-              <span>{suppliers.length} <span className="text-xs text-white/50 font-normal">Proveedores</span></span>
-              <span className="text-base text-purple-300 font-bold">{categories.length} <span className="text-xs text-white/50 font-normal">Categorías</span></span>
-            </div>
-            <div className="mt-1 text-[11px] text-white/60">
-              Comisiones bancarias integradas al gasto operativo
-            </div>
+            <button
+              onClick={loadData}
+              disabled={loading}
+              className="p-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl transition-all cursor-pointer backdrop-blur-md"
+              title="Recargar datos"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin text-rose-300" : ""}`} />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* ================= TAB NAVIGATION ================= */}
-      <div className="flex items-center gap-2 border-b border-white/10 pb-3 overflow-x-auto">
-        <button
-          onClick={() => setActiveTab("expenses")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
-            activeTab === "expenses"
-              ? "bg-rose-600 text-white shadow-md shadow-rose-900/30"
-              : "bg-white/5 hover:bg-white/10 text-white/75 hover:text-white"
-          }`}
-        >
-          <TrendingDown className="w-4 h-4" />
-          Registro de Gastos
-          <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px]">
-            {expenses.length}
-          </span>
-        </button>
+      {/* ================= 4 GLOBAL KEY METRICS CARDS ================= */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* KPI 1: Ingresos vs Egresos (Flujo de Caja) */}
+        <div className="bg-white rounded-3xl p-5 border border-neutral-200/80 shadow-xs hover:border-neutral-300 transition-all text-neutral-800">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span className="font-semibold flex items-center gap-1.5">
+              <DollarSign className="w-4 h-4 text-emerald-600" /> Balance Operativo Mes
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${(cashflow?.netBalance ?? 0) >= 0
+                  ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                }`}
+            >
+              {(cashflow?.netBalance ?? 0) >= 0 ? "Superávit (+)" : "Déficit (-)"}
+            </span>
+          </div>
+          <div
+            className={`mt-2 text-2xl font-black ${(cashflow?.netBalance ?? 0) >= 0 ? "text-neutral-900" : "text-rose-600"
+              }`}
+          >
+            ${Number(cashflow?.netBalance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          </div>
+          <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
+            <span className="flex items-center gap-1 text-emerald-600 font-medium">
+              <TrendingUp className="w-3 h-3" /> Cobrado: ${Number(cashflow?.totalIncome ?? 0).toFixed(2)}
+            </span>
+            <span className="flex items-center gap-1 text-rose-600 font-medium">
+              <TrendingDown className="w-3 h-3" /> Gastado: ${Number(cashflow?.totalExpenses ?? 0).toFixed(2)}
+            </span>
+          </div>
+        </div>
 
-        <button
-          onClick={() => setActiveTab("budgets")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
-            activeTab === "budgets"
-              ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-              : "bg-white/5 hover:bg-white/10 text-white/75 hover:text-white"
-          }`}
-        >
-          <Percent className="w-4 h-4" />
-          Presupuestos & Alertas
-          {budgetsSummary?.items?.some((i: any) => i.alertStatus !== "normal") && (
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          )}
-        </button>
+        {/* KPI 2: Presupuesto y Consumo Global */}
+        <div className="bg-white rounded-3xl p-5 border border-neutral-200/80 shadow-xs hover:border-neutral-300 transition-all text-neutral-800">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span className="font-semibold flex items-center gap-1.5">
+              <Percent className="w-4 h-4 text-neutral-950" /> Presupuesto Mensual
+            </span>
+            <span className="text-[10px] text-neutral-950 font-bold bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-300">
+              {budgetsSummary?.globalPercentage ?? 0}% Consumido
+            </span>
+          </div>
+          <div className="mt-2 text-2xl font-black text-neutral-900">
+            ${Number(budgetsSummary?.totalSpent ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            <span className="text-xs text-neutral-400 font-normal ml-1">
+              / ${Number(budgetsSummary?.totalBudgeted ?? 0).toFixed(2)}
+            </span>
+          </div>
+          {/* Progress bar */}
+          <div className="mt-2.5 w-full bg-neutral-100 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${(budgetsSummary?.globalPercentage ?? 0) >= 100
+                  ? "bg-rose-500"
+                  : (budgetsSummary?.globalPercentage ?? 0) >= 80
+                    ? "bg-amber-400"
+                    : "bg-emerald-500"
+                }`}
+              style={{ width: `${Math.min(100, budgetsSummary?.globalPercentage ?? 0)}%` }}
+            />
+          </div>
+        </div>
 
-        <button
-          onClick={() => setActiveTab("invoices")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
-            activeTab === "invoices"
-              ? "bg-amber-600 text-white shadow-md shadow-amber-900/30"
-              : "bg-white/5 hover:bg-white/10 text-white/75 hover:text-white"
-          }`}
-        >
-          <CreditCard className="w-4 h-4" />
-          Cuentas por Pagar (Facturas)
-          <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px]">
-            {invoices.length}
-          </span>
-        </button>
+        {/* KPI 3: Cuentas por Pagar (Proveedores) */}
+        <div className="bg-white rounded-3xl p-5 border border-neutral-200/80 shadow-xs hover:border-neutral-300 transition-all text-neutral-800">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span className="font-semibold flex items-center gap-1.5">
+              <CreditCard className="w-4 h-4 text-amber-600" /> Cuentas por Pagar
+            </span>
+            {cashflow?.overdueInvoicesCount > 0 ? (
+              <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-200">
+                <AlertTriangle className="w-3 h-3" /> {cashflow.overdueInvoicesCount} Vencidas
+              </span>
+            ) : (
+              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
+                Al día
+              </span>
+            )}
+          </div>
+          <div className="mt-2 text-2xl font-black text-neutral-900">
+            ${Number(cashflow?.totalAccountsPayable ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          </div>
+          <div className="mt-2 pt-2 border-t border-neutral-100 text-[11px] text-neutral-400 font-medium">
+            {cashflow?.overdueAmount > 0 ? (
+              <span className="text-rose-600 font-semibold">
+                ${Number(cashflow.overdueAmount).toFixed(2)} con vencimiento pasado
+              </span>
+            ) : (
+              <span>Créditos comerciales vigentes</span>
+            )}
+          </div>
+        </div>
 
-        <button
-          onClick={() => setActiveTab("suppliers")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
-            activeTab === "suppliers"
-              ? "bg-teal-600 text-white shadow-md shadow-teal-900/30"
-              : "bg-white/5 hover:bg-white/10 text-white/75 hover:text-white"
-          }`}
-        >
-          <Truck className="w-4 h-4" />
-          Directorio de Proveedores
-          <span className="px-1.5 py-0.2 rounded-full bg-white/20 text-[10px]">
-            {suppliers.length}
-          </span>
-        </button>
+        {/* KPI 4: Directorio y Comisiones Bancarias */}
+        <div className="bg-white rounded-3xl p-5 border border-neutral-200/80 shadow-xs hover:border-neutral-300 transition-all text-neutral-800">
+          <div className="flex items-center justify-between text-xs text-neutral-500">
+            <span className="font-semibold flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-purple-600" /> Directorio & Comisiones
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 text-[10px] font-bold border border-purple-200">
+              BR-022 / BR-038
+            </span>
+          </div>
+          <div className="mt-2 text-2xl font-black text-neutral-900 flex items-center justify-between">
+            <span>{suppliers.length} <span className="text-xs text-neutral-400 font-normal">Proveedores</span></span>
+            <button
+              onClick={() => {
+                setEditingCategoryId(null);
+                setCategoryForm({ name: "", description: "", color: "blue" });
+                setShowCategorySettingsModal(true);
+              }}
+              className="text-base text-purple-600 hover:text-purple-700 font-bold flex items-center gap-1 group cursor-pointer"
+              title="Administrar categorías"
+            >
+              <span>{categories.length}</span>
+              <span className="text-xs text-neutral-400 font-normal group-hover:underline">Categorías</span>
+              <Settings className="w-3.5 h-3.5 text-purple-400 group-hover:rotate-45 transition-transform ml-0.5" />
+            </button>
+          </div>
+          <div className="mt-2 pt-2 border-t border-neutral-100 text-[11px] text-neutral-400 font-medium">
+            Comisiones bancarias integradas al gasto operativo
+          </div>
+        </div>
+      </div>
 
-        <button
-          onClick={() => setActiveTab("cashflow")}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition cursor-pointer shrink-0 ${
-            activeTab === "cashflow"
-              ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/30"
-              : "bg-white/5 hover:bg-white/10 text-white/75 hover:text-white"
-          }`}
-        >
-          <PieChartIcon className="w-4 h-4" />
-          Flujo de Caja y Desglose
-        </button>
+      {/* ================= NAVIGATION SUB-TABS ================= */}
+      <div className="bg-white rounded-2xl p-2 shadow-xs border border-neutral-200/80 flex flex-wrap gap-2 text-xs font-semibold">
+        {[
+          {
+            id: "expenses",
+            label: "Registro de Gastos",
+            icon: TrendingDown,
+            count: expenses.length,
+          },
+          {
+            id: "budgets",
+            label: "Presupuestos & Alertas",
+            icon: Percent,
+            alert: budgetsSummary?.items?.some((i: any) => i.alertStatus !== "normal"),
+          },
+          {
+            id: "invoices",
+            label: "Cuentas por Pagar (Facturas)",
+            icon: CreditCard,
+            count: invoices.length,
+          },
+          {
+            id: "suppliers",
+            label: "Directorio de Proveedores",
+            icon: Truck,
+            count: suppliers.length,
+          },
+          {
+            id: "cashflow",
+            label: "Flujo de Caja y Desglose",
+            icon: PieChartIcon,
+          },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer ${isActive
+                  ? "bg-neutral-950 text-white shadow-sm"
+                  : "text-neutral-600 hover:bg-neutral-100"
+                }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${isActive ? "bg-white/20 text-white" : "bg-neutral-200 text-neutral-700"
+                    }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+              {tab.alert && (
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse ml-1" />
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* ================= TAB 1: REGISTRO DE GASTOS ================= */}
       {activeTab === "expenses" && (
         <div className="space-y-4">
           {/* Filters Bar */}
-          <div className="bg-white/5 border border-white/10 rounded-xl p-4 flex flex-col md:flex-row gap-3 items-center justify-between">
+          <div className="bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs flex flex-col md:flex-row gap-3 items-center justify-between text-neutral-700">
             <div className="flex-1 w-full md:w-auto relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input
                 type="text"
                 placeholder="Buscar por concepto, proveedor o referencia..."
                 value={expenseSearch}
                 onChange={(e) => setExpenseSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                className="w-full pl-9 pr-4 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-800 placeholder-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
               />
             </div>
 
@@ -690,7 +845,7 @@ export function ExpensesSuppliersView({
               <select
                 value={selectedCategoryFilter}
                 onChange={(e) => setSelectedCategoryFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white text-xs focus:outline-none"
+                className="px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-700 focus:bg-white focus:outline-none focus:border-neutral-400"
               >
                 <option value="all">Todas las categorías</option>
                 {categories.map((c) => (
@@ -703,19 +858,31 @@ export function ExpensesSuppliersView({
               {/* Bank Commission Toggle */}
               <button
                 onClick={() => setOnlyBankCommissions(!onlyBankCommissions)}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                  onlyBankCommissions
-                    ? "bg-purple-600 border-purple-500 text-white"
-                    : "bg-white/5 border-white/15 text-white/70 hover:text-white"
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${onlyBankCommissions
+                    ? "bg-purple-600 border-purple-600 text-white shadow-xs"
+                    : "bg-neutral-50 border-neutral-200 text-neutral-600 hover:bg-neutral-100"
+                  }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 Solo Comisiones Bancarias
               </button>
 
               <button
+                onClick={() => {
+                  setEditingCategoryId(null);
+                  setCategoryForm({ name: "", description: "", color: "blue" });
+                  setShowCategorySettingsModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 text-xs font-semibold transition cursor-pointer"
+                title="Configurar categorías de gastos"
+              >
+                <Settings className="w-3.5 h-3.5" />
+                Configurar Categorías
+              </button>
+
+              <button
                 onClick={() => setShowCreateExpenseModal(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Nuevo Gasto
@@ -724,10 +891,10 @@ export function ExpensesSuppliersView({
           </div>
 
           {/* Expenses Table */}
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden backdrop-blur-md">
+          <div className="bg-white rounded-3xl border border-neutral-200/80 overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-white">
-                <thead className="bg-white/5 border-b border-white/10 text-white/60 uppercase font-semibold text-[10px] tracking-wider">
+              <table className="w-full text-left text-xs text-neutral-700">
+                <thead className="bg-neutral-50 uppercase tracking-wider text-[11px] text-neutral-500 font-bold border-b border-neutral-200/80">
                   <tr>
                     <th className="py-3 px-4">Fecha</th>
                     <th className="py-3 px-4">Concepto y Descripción</th>
@@ -739,53 +906,53 @@ export function ExpensesSuppliersView({
                     <th className="py-3 px-4 text-center">Estado</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-neutral-100">
                   {filteredExpenses.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-12 text-center text-white/50 text-xs">
+                      <td colSpan={8} className="py-12 text-center text-neutral-400 text-xs">
                         No se encontraron gastos registrados con los filtros seleccionados.
                       </td>
                     </tr>
                   ) : (
                     filteredExpenses.map((exp) => (
-                      <tr key={exp.id} className="hover:bg-white/5 transition">
-                        <td className="py-3.5 px-4 font-mono text-white/80 whitespace-nowrap">
+                      <tr key={exp.id} className="hover:bg-neutral-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-neutral-600 whitespace-nowrap">
                           {exp.expenseDate}
                         </td>
                         <td className="py-3.5 px-4 max-w-xs">
-                          <div className="font-bold text-white flex items-center gap-1.5">
+                          <div className="font-bold text-neutral-900 flex items-center gap-1.5">
                             {exp.isBankCommission && (
-                              <span className="px-1.5 py-0.2 rounded bg-purple-500/20 text-purple-300 text-[9px] font-bold border border-purple-500/30">
+                              <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 text-[9px] font-bold border border-purple-200">
                                 Comisión Bancaria
                               </span>
                             )}
                             <span className="truncate">{exp.concept}</span>
                           </div>
                           {exp.description && (
-                            <p className="text-[11px] text-white/50 truncate mt-0.5">
+                            <p className="text-[11px] text-neutral-500 truncate mt-0.5">
                               {exp.description}
                             </p>
                           )}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-neutral-100 text-neutral-950 border border-neutral-300">
                             {exp.categoryName || "General"}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-white/80 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-neutral-700 whitespace-nowrap">
                           {exp.supplierName ? (
-                            <span className="flex items-center gap-1">
-                              <Truck className="w-3 h-3 text-white/40" />
+                            <span className="flex items-center gap-1 font-medium">
+                              <Truck className="w-3 h-3 text-neutral-400" />
                               {exp.supplierName}
                             </span>
                           ) : (
-                            <span className="text-white/40 italic">Directo / Caja</span>
+                            <span className="text-neutral-400 italic">Directo / Caja</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-[11px] text-white/70 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-600 whitespace-nowrap">
                           <div className="capitalize">{exp.paymentMethod || "transfer"}</div>
                           {exp.referenceNumber && (
-                            <div className="text-[10px] text-white/40">Ref: {exp.referenceNumber}</div>
+                            <div className="text-[10px] text-neutral-400">Ref: {exp.referenceNumber}</div>
                           )}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -794,34 +961,33 @@ export function ExpensesSuppliersView({
                               href={exp.receiptUrl}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[11px] text-indigo-300 hover:text-indigo-200 underline"
+                              className="inline-flex items-center gap-1 text-[11px] text-neutral-950 hover:text-neutral-950 underline font-medium"
                             >
                               <ExternalLink className="w-3 h-3" />
                               Ver Factura
                             </a>
                           ) : (
-                            <span className="text-white/30 text-[11px] italic">Sin adjunto</span>
+                            <span className="text-neutral-400 text-[11px] italic">Sin adjunto</span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-sm text-rose-300 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-sm text-neutral-900 whitespace-nowrap">
                           ${parseFloat(exp.amount || "0").toFixed(2)}
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              exp.status === "paid"
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${exp.status === "paid"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : exp.status === "pending"
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                            }`}
+                                  ? "bg-amber-50 text-amber-700 border border-amber-200"
+                                  : "bg-rose-50 text-rose-700 border border-rose-200"
+                              }`}
                           >
                             <CheckCircle className="w-3 h-3" />
                             {exp.status === "paid"
                               ? "Pagado"
                               : exp.status === "pending"
-                              ? "Pendiente"
-                              : "Rechazado"}
+                                ? "Pendiente"
+                                : "Rechazado"}
                           </span>
                         </td>
                       </tr>
@@ -837,116 +1003,229 @@ export function ExpensesSuppliersView({
       {/* ================= TAB 2: PRESUPUESTOS Y ALERTAS (BR-039) ================= */}
       {activeTab === "budgets" && (
         <div className="space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/5 border border-white/10 rounded-xl p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs text-neutral-800">
             <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                 Ejecución Presupuestaria por Categoría
-                <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-950 border border-neutral-300 font-semibold">
                   Período: {period}
                 </span>
               </h2>
-              <p className="text-xs text-white/60 mt-0.5">
+              <p className="text-xs text-neutral-500 mt-0.5">
                 Supervisión automática de límites de gasto con alertas preventivas al alcanzar el umbral configurado (80% default).
               </p>
             </div>
 
-            <button
-              onClick={() => {
-                setBudgetForm({
-                  categoryId: categories[0]?.id || "",
-                  period: period,
-                  amount: "",
-                  currency: "USD",
-                  alertThresholdPct: "80",
-                  notes: "",
-                });
-                setShowCreateBudgetModal(true);
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-900/30 cursor-pointer self-start sm:self-auto"
-            >
-              <Plus className="w-4 h-4" />
-              Fijar Presupuesto
-            </button>
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <div className="flex items-center gap-1.5 bg-neutral-100 border border-neutral-300/80 px-2.5 py-1.5 rounded-xl text-neutral-800 text-xs">
+                <Calendar className="w-3.5 h-3.5 text-neutral-500" />
+                <span className="font-semibold text-neutral-600">Período:</span>
+                <input
+                  type="month"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                  className="bg-transparent text-neutral-900 font-bold text-xs focus:outline-none cursor-pointer"
+                />
+              </div>
+
+              <button
+                onClick={() => {
+                  const [y, m] = period.split("-").map(Number);
+                  const d = new Date(Date.UTC(y, m - 2, 1));
+                  setPeriod(d.toISOString().slice(0, 7));
+                }}
+                title="Mes anterior"
+                className="p-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={() => {
+                  const [y, m] = period.split("-").map(Number);
+                  const d = new Date(Date.UTC(y, m, 1));
+                  setPeriod(d.toISOString().slice(0, 7));
+                }}
+                title="Mes siguiente"
+                className="p-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-600 transition cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <button
+                onClick={handleCopyPreviousBudgets}
+                title="Copiar presupuestos del mes anterior"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copiar mes anterior
+              </button>
+
+              <button
+                onClick={() => {
+                  setEditingBudgetId(null);
+                  setBudgetForm({
+                    categoryId: categories[0]?.id || "",
+                    period: period,
+                    amount: "",
+                    currency: "USD",
+                    alertThresholdPct: "80",
+                    notes: "",
+                  });
+                  setShowCreateBudgetModal(true);
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition shadow-sm cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Fijar Presupuesto
+              </button>
+            </div>
           </div>
 
           {/* Budgets Grid Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {(!budgetsSummary?.items || budgetsSummary.items.length === 0) ? (
-              <div className="col-span-full py-12 text-center text-white/50 text-xs bg-slate-900/40 rounded-2xl border border-white/10">
-                No hay presupuestos definidos para el período {period}. Haga clic en "Fijar Presupuesto" para comenzar.
+              <div className="col-span-full py-12 px-4 text-center text-neutral-500 text-xs bg-white rounded-3xl border border-neutral-200/80 shadow-xs space-y-3">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-neutral-100 flex items-center justify-center text-neutral-400">
+                  <Percent className="w-6 h-6" />
+                </div>
+                <div className="max-w-md mx-auto">
+                  <p className="font-semibold text-neutral-900 text-sm">
+                    No hay presupuestos definidos para el período {period}
+                  </p>
+                  <p className="text-neutral-500 text-xs mt-1">
+                    Fija presupuestos por categoría para supervisar el consumo de gastos o copia los presupuestos asignados en el mes anterior.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                  <button
+                    onClick={() => {
+                      setEditingBudgetId(null);
+                      setBudgetForm({
+                        categoryId: categories[0]?.id || "",
+                        period: period,
+                        amount: "",
+                        currency: "USD",
+                        alertThresholdPct: "80",
+                        notes: "",
+                      });
+                      setShowCreateBudgetModal(true);
+                    }}
+                    className="px-4 py-2 bg-neutral-950 text-white rounded-xl font-bold text-xs hover:bg-neutral-800 transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 inline mr-1" /> Fijar Presupuesto
+                  </button>
+                  <button
+                    onClick={handleCopyPreviousBudgets}
+                    className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-xl font-semibold text-xs hover:bg-neutral-200 transition cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 inline mr-1" /> Copiar del mes anterior
+                  </button>
+                </div>
               </div>
             ) : (
               budgetsSummary.items.map((item: any) => {
                 const isOver = item.alertStatus === "danger";
                 const isWarning = item.alertStatus === "warning";
+                const pct = Number(item.spentPercentage ?? item.percentage ?? 0);
+                const spent = Number(item.spentAmount ?? 0);
+                const budgeted = Number(item.budgetAmount ?? 0);
+                const remaining = Number(item.remainingAmount ?? (budgeted - spent));
 
                 return (
                   <div
                     key={item.id}
-                    className={`bg-slate-900/70 border rounded-2xl p-5 backdrop-blur-md relative overflow-hidden transition hover:border-white/20 ${
-                      isOver
-                        ? "border-rose-500/50 shadow-lg shadow-rose-950/20"
+                    className={`bg-white border rounded-3xl p-5 shadow-xs transition hover:border-neutral-300 text-neutral-800 ${isOver
+                        ? "border-rose-300 bg-rose-50/20"
                         : isWarning
-                        ? "border-amber-500/40 shadow-lg shadow-amber-950/20"
-                        : "border-white/10"
-                    }`}
+                          ? "border-amber-300 bg-amber-50/20"
+                          : "border-neutral-200/80"
+                      }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-white text-sm">
+                      <span className="font-extrabold text-neutral-900 text-sm">
                         {item.categoryName}
                       </span>
-                      {isOver ? (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-bold border border-rose-500/40 animate-pulse">
-                          <AlertTriangle className="w-3 h-3" /> Excedido
-                        </span>
-                      ) : isWarning ? (
-                        <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold border border-amber-500/40">
-                          <AlertCircle className="w-3 h-3" /> Umbral {item.alertThresholdPct}%
-                        </span>
-                      ) : (
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">
-                          Normal
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {isOver ? (
+                          <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-200">
+                            <AlertTriangle className="w-3 h-3" /> Excedido
+                          </span>
+                        ) : isWarning ? (
+                          <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200">
+                            <AlertCircle className="w-3 h-3" /> Umbral {item.alertThresholdPct || 80}%
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
+                            Normal
+                          </span>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            setEditingBudgetId(item.id);
+                            setBudgetForm({
+                              categoryId: item.categoryId,
+                              period: item.period || period,
+                              amount: String(item.budgetAmount ?? item.amount ?? ""),
+                              currency: item.currency || "USD",
+                              alertThresholdPct: String(item.alertThresholdPct ?? "80"),
+                              notes: item.notes || "",
+                            });
+                            setShowCreateBudgetModal(true);
+                          }}
+                          title="Editar presupuesto"
+                          className="p-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteBudget(item.id, item.categoryName)}
+                          title="Eliminar presupuesto"
+                          className="p-1 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
                     <div className="mt-3 flex items-baseline justify-between">
                       <div>
-                        <div className="text-[11px] text-white/50">Ejecutado</div>
-                        <div className="text-xl font-black text-white font-mono">
-                          ${item.spentAmount.toFixed(2)}
+                        <div className="text-[11px] text-neutral-500 font-medium">Ejecutado</div>
+                        <div className="text-xl font-black text-neutral-900 font-mono">
+                          ${spent.toFixed(2)}
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="text-[11px] text-white/50">Límite Aprobado</div>
-                        <div className="text-sm font-bold text-white/80 font-mono">
-                          ${item.budgetAmount.toFixed(2)}
+                        <div className="text-[11px] text-neutral-500 font-medium">Presupuestado</div>
+                        <div className="text-xl font-black text-neutral-600 font-mono">
+                          ${budgeted.toFixed(2)}
                         </div>
                       </div>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="mt-3 w-full bg-white/10 h-2 rounded-full overflow-hidden">
+                    <div className="mt-3 w-full bg-neutral-100 h-2 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isOver ? "bg-rose-500" : isWarning ? "bg-amber-400" : "bg-emerald-400"
-                        }`}
-                        style={{ width: `${Math.min(100, item.spentPercentage)}%` }}
+                        className={`h-full rounded-full transition-all duration-500 ${isOver ? "bg-rose-500" : isWarning ? "bg-amber-400" : "bg-emerald-500"
+                          }`}
+                        style={{ width: `${Math.min(100, Math.max(0, pct))}%` }}
                       />
                     </div>
 
-                    <div className="mt-2 flex items-center justify-between text-[11px] text-white/60">
-                      <span>{item.spentPercentage}% consumido</span>
+                    <div className="mt-2 flex items-center justify-between text-[11px] font-semibold text-neutral-500">
+                      <span>{pct}% consumido</span>
                       <span>
-                        Disponible:{" "}
-                        <strong className={item.remainingAmount === 0 ? "text-rose-400" : "text-white"}>
-                          ${item.remainingAmount.toFixed(2)}
+                        Restante:{" "}
+                        <strong className={remaining < 0 ? "text-rose-600 font-mono" : "text-emerald-600 font-mono"}>
+                          ${remaining.toFixed(2)}
                         </strong>
                       </span>
                     </div>
 
                     {item.notes && (
-                      <p className="mt-3 text-[11px] text-white/40 italic border-t border-white/5 pt-2">
+                      <p className="mt-3 text-[11px] text-neutral-400 bg-neutral-50 p-2.5 rounded-xl border border-neutral-100">
                         {item.notes}
                       </p>
                     )}
@@ -961,12 +1240,12 @@ export function ExpensesSuppliersView({
       {/* ================= TAB 3: CUENTAS POR PAGAR (FACTURAS PROVEEDOR) ================= */}
       {activeTab === "invoices" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/5 border border-white/10 rounded-xl p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs text-neutral-800">
             <div>
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <h2 className="text-base font-bold text-neutral-900 flex items-center gap-2">
                 Facturas a Crédito y Cuentas por Pagar (BR-040)
               </h2>
-              <p className="text-xs text-white/60 mt-0.5">
+              <p className="text-xs text-neutral-500 mt-0.5">
                 Monitoreo de vencimientos, abonos parciales y liquidación de facturas con proveedores.
               </p>
             </div>
@@ -975,7 +1254,7 @@ export function ExpensesSuppliersView({
               <select
                 value={invoiceStatusFilter}
                 onChange={(e) => setInvoiceStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-xs focus:outline-none"
+                className="px-3 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-neutral-700 text-xs focus:bg-white focus:outline-none"
               >
                 <option value="all">Todos los estados</option>
                 <option value="pending">Pendientes</option>
@@ -986,7 +1265,7 @@ export function ExpensesSuppliersView({
 
               <button
                 onClick={() => setShowCreateInvoiceModal(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-900/30 cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition shadow-sm cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Registrar Factura
@@ -995,10 +1274,10 @@ export function ExpensesSuppliersView({
           </div>
 
           {/* Invoices Table */}
-          <div className="bg-slate-900/60 border border-white/10 rounded-2xl overflow-hidden backdrop-blur-md">
+          <div className="bg-white rounded-3xl border border-neutral-200/80 overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-white">
-                <thead className="bg-white/5 border-b border-white/10 text-white/60 uppercase font-semibold text-[10px] tracking-wider">
+              <table className="w-full text-left text-xs text-neutral-700">
+                <thead className="bg-neutral-50 uppercase tracking-wider text-[11px] text-neutral-500 font-bold border-b border-neutral-200/80">
                   <tr>
                     <th className="py-3 px-4">Nº Factura</th>
                     <th className="py-3 px-4">Proveedor</th>
@@ -1011,67 +1290,66 @@ export function ExpensesSuppliersView({
                     <th className="py-3 px-4 text-center">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
+                <tbody className="divide-y divide-neutral-100">
                   {filteredInvoices.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-12 text-center text-white/50 text-xs">
+                      <td colSpan={9} className="py-12 text-center text-neutral-400 text-xs">
                         No hay facturas comerciales en este estado.
                       </td>
                     </tr>
                   ) : (
                     filteredInvoices.map((inv) => (
-                      <tr key={inv.id} className="hover:bg-white/5 transition">
-                        <td className="py-3.5 px-4 font-mono font-bold text-white">
+                      <tr key={inv.id} className="hover:bg-neutral-50/80 transition-colors">
+                        <td className="py-3.5 px-4 font-mono font-bold text-neutral-900">
                           {inv.invoiceNumber}
                         </td>
-                        <td className="py-3.5 px-4 font-semibold text-white">
+                        <td className="py-3.5 px-4 font-semibold text-neutral-800">
                           <div>{inv.supplierName}</div>
                           {inv.supplierTaxId && (
-                            <span className="text-[10px] text-white/40 font-mono">
+                            <span className="text-[10px] text-neutral-400 font-mono">
                               {inv.supplierTaxId}
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-white/70 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-mono text-neutral-600 whitespace-nowrap">
                           {inv.issueDate}
                         </td>
                         <td className="py-3.5 px-4 font-mono whitespace-nowrap">
-                          <span className={inv.status === "overdue" ? "text-rose-400 font-bold" : "text-white/70"}>
+                          <span className={inv.status === "overdue" ? "text-rose-600 font-bold" : "text-neutral-600"}>
                             {inv.dueDate || "Inmediato"}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-white whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-right font-mono font-bold text-neutral-900">
                           ${parseFloat(inv.amount || "0").toFixed(2)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono text-emerald-300 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-right font-mono text-emerald-600 font-semibold">
                           ${parseFloat(inv.paidAmount || "0").toFixed(2)}
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-extrabold text-sm text-rose-300 whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-right font-mono font-black text-rose-600">
                           ${parseFloat(inv.pendingAmount || "0").toFixed(2)}
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              inv.status === "paid"
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${inv.status === "paid"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : inv.status === "partially_paid"
-                                ? "bg-sky-500/20 text-sky-300 border border-sky-500/30"
-                                : inv.status === "overdue"
-                                ? "bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse"
-                                : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                            }`}
+                                  ? "bg-neutral-100 text-neutral-950 border border-neutral-300"
+                                  : inv.status === "overdue"
+                                    ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                    : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
                           >
                             {inv.status === "paid"
                               ? "Pagada"
                               : inv.status === "partially_paid"
-                              ? "Abonada"
-                              : inv.status === "overdue"
-                              ? "Vencida"
-                              : "Pendiente"}
+                                ? "Abonada"
+                                : inv.status === "overdue"
+                                  ? "Vencida"
+                                  : "Pendiente"}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          {inv.status !== "paid" ? (
+                          {inv.status !== "paid" && (
                             <button
                               onClick={() => {
                                 setSelectedInvoiceToPay(inv);
@@ -1081,16 +1359,14 @@ export function ExpensesSuppliersView({
                                   method: "transfer",
                                   reference: "",
                                   receiptUrl: "",
-                                  notes: `Abono de factura ${inv.invoiceNumber}`,
+                                  notes: "",
                                 });
                                 setShowPayInvoiceModal(true);
                               }}
-                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition cursor-pointer shadow-sm"
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition shadow-xs cursor-pointer"
                             >
                               Pagar / Abonar
                             </button>
-                          ) : (
-                            <span className="text-emerald-400/60 text-xs font-semibold">Liquidada</span>
                           )}
                         </td>
                       </tr>
@@ -1106,21 +1382,21 @@ export function ExpensesSuppliersView({
       {/* ================= TAB 4: DIRECTORIO DE PROVEEDORES ================= */}
       {activeTab === "suppliers" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/5 border border-white/10 rounded-xl p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white rounded-2xl p-4 border border-neutral-200/80 shadow-xs text-neutral-800">
             <div className="flex-1 max-w-md relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input
                 type="text"
                 placeholder="Buscar proveedor por nombre, RIF o contacto..."
                 value={supplierSearch}
                 onChange={(e) => setSupplierSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                className="w-full pl-9 pr-4 py-2 rounded-xl bg-neutral-50 border border-neutral-200 text-neutral-800 text-xs placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
               />
             </div>
 
             <button
               onClick={() => setShowCreateSupplierModal(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition shadow-lg shadow-teal-900/30 cursor-pointer self-start sm:self-auto"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition shadow-sm cursor-pointer self-start sm:self-auto"
             >
               <Plus className="w-4 h-4" />
               Nuevo Proveedor
@@ -1130,67 +1406,62 @@ export function ExpensesSuppliersView({
           {/* Suppliers Cards Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredSuppliers.length === 0 ? (
-              <div className="col-span-full py-12 text-center text-white/50 text-xs bg-slate-900/40 rounded-2xl border border-white/10">
+              <div className="col-span-full py-12 text-center text-neutral-400 text-xs bg-white rounded-3xl border border-neutral-200/80 shadow-xs">
                 No hay proveedores registrados en el directorio.
               </div>
             ) : (
               filteredSuppliers.map((sup) => (
                 <div
                   key={sup.id}
-                  className="bg-slate-900/60 border border-white/10 rounded-2xl p-5 backdrop-blur-md hover:border-teal-500/30 transition flex flex-col justify-between"
+                  className="bg-white border border-neutral-200/80 rounded-3xl p-5 shadow-xs hover:border-neutral-300 transition-all flex flex-col justify-between text-neutral-800"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <h3 className="font-extrabold text-white text-sm">{sup.name}</h3>
+                        <h3 className="font-extrabold text-neutral-900 text-sm">{sup.name}</h3>
                         {sup.taxId && (
-                          <div className="text-[10px] text-white/40 font-mono mt-0.5">
+                          <div className="text-[10px] text-neutral-400 font-mono mt-0.5">
                             RIF / Tax: {sup.taxId}
                           </div>
                         )}
                       </div>
-                      <span className="px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 text-[10px] font-bold border border-teal-500/30">
+                      <span className="px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 text-[10px] font-bold border border-teal-200">
                         {sup.creditDays > 0 ? `${sup.creditDays} días crédito` : "Contado"}
                       </span>
                     </div>
 
-                    <div className="mt-4 space-y-1.5 text-xs text-white/70">
+                    <div className="mt-4 space-y-1.5 text-xs text-neutral-600">
                       {sup.contact && (
                         <div>
-                          <span className="text-white/40">Contacto:</span> {sup.contact}
+                          <span className="text-neutral-400">Contacto:</span> {sup.contact}
                         </div>
                       )}
                       {sup.phone && (
                         <div>
-                          <span className="text-white/40">Teléfono:</span> {sup.phone}
+                          <span className="text-neutral-400">Teléfono:</span> {sup.phone}
                         </div>
                       )}
                       {sup.email && (
                         <div>
-                          <span className="text-white/40">Email:</span> {sup.email}
+                          <span className="text-neutral-400">Email:</span> {sup.email}
                         </div>
                       )}
                       {sup.address && (
                         <div className="truncate">
-                          <span className="text-white/40">Dirección:</span> {sup.address}
+                          <span className="text-neutral-400">Dirección:</span> {sup.address}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  <div className="mt-4 pt-3 border-t border-white/5 flex items-center justify-between">
-                    <span className="text-[10px] text-white/40">
-                      Rubro: {sup.category || "General"}
-                    </span>
+                  <div className="mt-5 pt-3 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-400 font-medium">
+                    <span>Categoría: {sup.category || "General"}</span>
                     <button
                       onClick={() => {
-                        setInvoiceForm((prev) => ({
-                          ...prev,
-                          supplierId: sup.id,
-                        }));
+                        setInvoiceForm((prev) => ({ ...prev, supplierId: sup.id }));
                         setShowCreateInvoiceModal(true);
                       }}
-                      className="text-xs text-indigo-300 hover:text-indigo-200 font-semibold cursor-pointer"
+                      className="text-teal-600 hover:text-teal-800 font-bold transition flex items-center gap-1 cursor-pointer"
                     >
                       + Factura
                     </button>
@@ -1207,52 +1478,51 @@ export function ExpensesSuppliersView({
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Box 1: Balance General del Período */}
-            <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-6 backdrop-blur-md space-y-4">
-              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-emerald-400" />
+            <div className="bg-white border border-neutral-200/80 rounded-3xl p-6 shadow-xs text-neutral-800 space-y-4">
+              <h3 className="text-sm font-extrabold text-neutral-900 flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-emerald-600" />
                 Resumen de Ingresos vs Egresos ({period})
               </h3>
 
               <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/70">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-emerald-500/20 text-emerald-300">
+                    <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700">
                       <TrendingUp className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white">Ingresos Totales (Cobranza)</div>
-                      <div className="text-[10px] text-white/50">Recaudación verificada de alícuotas</div>
+                      <div className="text-xs font-bold text-neutral-900">Ingresos Totales (Cobranza)</div>
+                      <div className="text-[10px] text-neutral-400">Recaudación verificada de alícuotas</div>
                     </div>
                   </div>
-                  <div className="text-base font-black text-emerald-300 font-mono">
+                  <div className="text-base font-black text-emerald-600 font-mono">
                     +${Number(cashflow?.totalIncome ?? 0).toFixed(2)}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/70">
                   <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-lg bg-rose-500/20 text-rose-300">
+                    <div className="p-2 rounded-xl bg-rose-100 text-rose-700">
                       <TrendingDown className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-white">Egresos Totales (Gastos Operativos)</div>
-                      <div className="text-[10px] text-white/50">Mantenimiento, servicios y proveedores</div>
+                      <div className="text-xs font-bold text-neutral-900">Egresos Totales (Gastos Operativos)</div>
+                      <div className="text-[10px] text-neutral-400">Mantenimiento, servicios y proveedores</div>
                     </div>
                   </div>
-                  <div className="text-base font-black text-rose-300 font-mono">
+                  <div className="text-base font-black text-rose-600 font-mono">
                     -${Number(cashflow?.totalExpenses ?? 0).toFixed(2)}
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-slate-950 to-indigo-950/40 border border-white/15">
+                <div className="flex items-center justify-between p-4 rounded-2xl bg-neutral-950 text-white shadow-sm">
                   <div>
                     <div className="text-xs font-extrabold text-white">Flujo Neto de Caja</div>
-                    <div className="text-[10px] text-white/50">Superávit / Déficit acumulado en el mes</div>
+                    <div className="text-[10px] text-neutral-300">Superávit / Déficit acumulado en el mes</div>
                   </div>
                   <div
-                    className={`text-xl font-black font-mono ${
-                      (cashflow?.netBalance ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
-                    }`}
+                    className={`text-xl font-black font-mono ${(cashflow?.netBalance ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
+                      }`}
                   >
                     ${Number(cashflow?.netBalance ?? 0).toFixed(2)}
                   </div>
@@ -1261,14 +1531,14 @@ export function ExpensesSuppliersView({
             </div>
 
             {/* Box 2: Desglose de Gastos por Categoría */}
-            <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-6 backdrop-blur-md space-y-4">
-              <h3 className="text-sm font-extrabold text-white flex items-center gap-2">
-                <PieChartIcon className="w-4 h-4 text-indigo-400" />
+            <div className="bg-white border border-neutral-200/80 rounded-3xl p-6 shadow-xs text-neutral-800 space-y-4">
+              <h3 className="text-sm font-extrabold text-neutral-900 flex items-center gap-2">
+                <PieChartIcon className="w-4 h-4 text-neutral-950" />
                 Desglose de Gastos por Categoría
               </h3>
 
               {(!cashflow?.expensesByCategory || cashflow.expensesByCategory.length === 0) ? (
-                <div className="py-8 text-center text-white/40 text-xs">
+                <div className="py-8 text-center text-neutral-400 text-xs">
                   No hay gastos registrados en el período {period} para calcular desglose.
                 </div>
               ) : (
@@ -1276,15 +1546,15 @@ export function ExpensesSuppliersView({
                   {cashflow.expensesByCategory.map((cat: any, idx: number) => (
                     <div key={idx} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-white">{cat.name}</span>
-                        <span className="font-mono text-white/80">
+                        <span className="font-semibold text-neutral-800">{cat.name}</span>
+                        <span className="font-mono text-neutral-700 font-bold">
                           ${cat.amount.toFixed(2)}{" "}
-                          <span className="text-[10px] text-white/40">({cat.percentage}%)</span>
+                          <span className="text-[10px] text-neutral-400 font-normal">({cat.percentage}%)</span>
                         </span>
                       </div>
-                      <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
+                      <div className="w-full bg-neutral-100 h-1.5 rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-indigo-500 rounded-full"
+                          className="h-full bg-indigo-600 rounded-full"
                           style={{ width: `${Math.min(100, cat.percentage)}%` }}
                         />
                       </div>
@@ -1299,31 +1569,44 @@ export function ExpensesSuppliersView({
 
       {/* ================= MODAL 1: REGISTRAR GASTO ================= */}
       {showCreateExpenseModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <TrendingDown className="w-5 h-5 text-rose-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-lg shadow-2xl border border-neutral-200 text-neutral-800 relative animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                <TrendingDown className="w-5 h-5 text-rose-600" />
                 Registrar Gasto Operativo
               </h3>
               <button
                 onClick={() => setShowCreateExpenseModal(false)}
-                className="text-white/50 hover:text-white p-1"
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateExpense} className="space-y-4 mt-4">
+            <form onSubmit={handleCreateExpense} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
-                  Categoría de Gasto *
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-neutral-700">
+                    Categoría de Gasto *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCategoryId(null);
+                      setCategoryForm({ name: "", description: "", color: "blue" });
+                      setShowCategorySettingsModal(true);
+                    }}
+                    className="text-[11px] text-purple-600 hover:text-purple-700 font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3 h-3" /> Nueva / Gestionar
+                  </button>
+                </div>
                 <select
                   required
                   value={expenseForm.categoryId}
                   onChange={(e) => setExpenseForm({ ...expenseForm, categoryId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                 >
                   <option value="">Seleccione una categoría</option>
                   {categories.map((c) => (
@@ -1335,7 +1618,7 @@ export function ExpensesSuppliersView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Concepto / Motivo *
                 </label>
                 <input
@@ -1344,13 +1627,13 @@ export function ExpensesSuppliersView({
                   placeholder="Ej: Mantenimiento preventivo ascensores, compra de cloro..."
                   value={expenseForm.concept}
                   onChange={(e) => setExpenseForm({ ...expenseForm, concept: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Monto * ($ USD)
                   </label>
                   <input
@@ -1360,11 +1643,11 @@ export function ExpensesSuppliersView({
                     placeholder="0.00"
                     value={expenseForm.amount}
                     onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Fecha del Gasto *
                   </label>
                   <input
@@ -1372,20 +1655,20 @@ export function ExpensesSuppliersView({
                     required
                     value={expenseForm.expenseDate}
                     onChange={(e) => setExpenseForm({ ...expenseForm, expenseDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Proveedor (Opcional)
                   </label>
                   <select
                     value={expenseForm.supplierId}
                     onChange={(e) => setExpenseForm({ ...expenseForm, supplierId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                   >
                     <option value="">Gasto directo / Sin proveedor</option>
                     {suppliers.map((s) => (
@@ -1396,13 +1679,13 @@ export function ExpensesSuppliersView({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Método de Pago
                   </label>
                   <select
                     value={expenseForm.paymentMethod}
                     onChange={(e) => setExpenseForm({ ...expenseForm, paymentMethod: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                   >
                     <option value="transfer">Transferencia Bancaria</option>
                     <option value="mobile_payment">Pago Móvil</option>
@@ -1414,7 +1697,7 @@ export function ExpensesSuppliersView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Nº Referencia / Comprobante
                 </label>
                 <input
@@ -1422,12 +1705,12 @@ export function ExpensesSuppliersView({
                   placeholder="Ej: TRANS-12345 o Factura 0081"
                   value={expenseForm.referenceNumber}
                   onChange={(e) => setExpenseForm({ ...expenseForm, referenceNumber: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 transition"
                 />
               </div>
 
               {/* Bank commission checkbox */}
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-purple-500/10 border border-purple-500/20">
+              <div className="flex items-center gap-2 p-3 rounded-2xl bg-purple-50 border border-purple-200">
                 <input
                   type="checkbox"
                   id="isCommissionCheck"
@@ -1435,25 +1718,25 @@ export function ExpensesSuppliersView({
                   onChange={(e) =>
                     setExpenseForm({ ...expenseForm, isBankCommission: e.target.checked })
                   }
-                  className="rounded bg-white/10 border-white/20 text-purple-600 focus:ring-purple-500 cursor-pointer"
+                  className="rounded text-purple-600 focus:ring-0 cursor-pointer"
                 />
-                <label htmlFor="isCommissionCheck" className="text-xs text-purple-200 cursor-pointer">
+                <label htmlFor="isCommissionCheck" className="text-xs text-purple-800 cursor-pointer">
                   Marcar como <strong>Comisión Bancaria / Débito Financiero</strong> (BR-022)
                 </label>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateExpenseModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition"
+                  className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-lg shadow-rose-900/30"
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition shadow-md shadow-rose-600/30 cursor-pointer"
                 >
                   {isSubmitting ? "Guardando..." : "Guardar Gasto"}
                 </button>
@@ -1463,34 +1746,54 @@ export function ExpensesSuppliersView({
         </div>
       )}
 
-      {/* ================= MODAL 2: FIJAR PRESUPUESTO ================= */}
+      {/* ================= MODAL 2: FIJAR / EDITAR PRESUPUESTO ================= */}
       {showCreateBudgetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Percent className="w-5 h-5 text-indigo-400" />
-                Fijar Presupuesto Mensual
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-md shadow-2xl border border-neutral-200 text-neutral-800 relative animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                <Percent className="w-5 h-5 text-neutral-950" />
+                {editingBudgetId ? "Editar Presupuesto Mensual" : "Fijar Presupuesto Mensual"}
               </h3>
               <button
-                onClick={() => setShowCreateBudgetModal(false)}
-                className="text-white/50 hover:text-white p-1"
+                onClick={() => {
+                  setShowCreateBudgetModal(false);
+                  setEditingBudgetId(null);
+                }}
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateBudget} className="space-y-4 mt-4">
+            <form onSubmit={handleSaveBudget} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
-                  Categoría de Gasto *
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-neutral-700">
+                    Categoría de Gasto *
+                  </label>
+                  {!editingBudgetId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCategoryId(null);
+                        setCategoryForm({ name: "", description: "", color: "blue" });
+                        setShowCategorySettingsModal(true);
+                      }}
+                      className="text-[11px] text-purple-600 hover:text-purple-700 font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" /> Nueva / Gestionar
+                    </button>
+                  )}
+                </div>
                 <select
                   required
+                  disabled={Boolean(editingBudgetId)}
                   value={budgetForm.categoryId}
                   onChange={(e) => setBudgetForm({ ...budgetForm, categoryId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition disabled:opacity-60"
                 >
+                  <option value="" disabled>Seleccione una categoría</option>
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -1501,19 +1804,20 @@ export function ExpensesSuppliersView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Período (AAAA-MM) *
                   </label>
                   <input
                     type="month"
                     required
+                    disabled={Boolean(editingBudgetId)}
                     value={budgetForm.period}
                     onChange={(e) => setBudgetForm({ ...budgetForm, period: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition disabled:opacity-60"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Monto Límite ($) *
                   </label>
                   <input
@@ -1523,13 +1827,13 @@ export function ExpensesSuppliersView({
                     placeholder="0.00"
                     value={budgetForm.amount}
                     onChange={(e) => setBudgetForm({ ...budgetForm, amount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Umbral de Alerta (% default 80%)
                 </label>
                 <input
@@ -1540,12 +1844,12 @@ export function ExpensesSuppliersView({
                   onChange={(e) =>
                     setBudgetForm({ ...budgetForm, alertThresholdPct: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Notas / Justificación
                 </label>
                 <textarea
@@ -1553,24 +1857,27 @@ export function ExpensesSuppliersView({
                   value={budgetForm.notes}
                   onChange={(e) => setBudgetForm({ ...budgetForm, notes: e.target.value })}
                   placeholder="Detalles del acuerdo o asamblea..."
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition resize-none"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-100">
                 <button
                   type="button"
-                  onClick={() => setShowCreateBudgetModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition"
+                  onClick={() => {
+                    setShowCreateBudgetModal(false);
+                    setEditingBudgetId(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-900/30"
+                  className="px-5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition shadow-md shadow-sm cursor-pointer"
                 >
-                  {isSubmitting ? "Guardando..." : "Asignar Presupuesto"}
+                  {isSubmitting ? "Guardando..." : editingBudgetId ? "Actualizar Presupuesto" : "Asignar Presupuesto"}
                 </button>
               </div>
             </form>
@@ -1580,24 +1887,24 @@ export function ExpensesSuppliersView({
 
       {/* ================= MODAL 3: NUEVO PROVEEDOR ================= */}
       {showCreateSupplierModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <Truck className="w-5 h-5 text-teal-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-lg shadow-2xl border border-neutral-200 text-neutral-800 relative animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                <Truck className="w-5 h-5 text-teal-600" />
                 Alta de Proveedor Comercial
               </h3>
               <button
                 onClick={() => setShowCreateSupplierModal(false)}
-                className="text-white/50 hover:text-white p-1"
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSupplier} className="space-y-4 mt-4">
+            <form onSubmit={handleCreateSupplier} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Razón Social / Nombre Comercial *
                 </label>
                 <input
@@ -1606,13 +1913,13 @@ export function ExpensesSuppliersView({
                   placeholder="Ej: Ascensores Schindler C.A."
                   value={supplierForm.name}
                   onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     RIF / NIT / Tax ID
                   </label>
                   <input
@@ -1620,11 +1927,11 @@ export function ExpensesSuppliersView({
                     placeholder="Ej: J-12345678-9"
                     value={supplierForm.taxId}
                     onChange={(e) => setSupplierForm({ ...supplierForm, taxId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Días de Crédito (0 = Contado)
                   </label>
                   <input
@@ -1634,14 +1941,14 @@ export function ExpensesSuppliersView({
                     onChange={(e) =>
                       setSupplierForm({ ...supplierForm, creditDays: Number(e.target.value) })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Persona de Contacto
                   </label>
                   <input
@@ -1649,11 +1956,11 @@ export function ExpensesSuppliersView({
                     placeholder="Ej: Ing. Carlos Pérez"
                     value={supplierForm.contact}
                     onChange={(e) => setSupplierForm({ ...supplierForm, contact: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Teléfono
                   </label>
                   <input
@@ -1661,13 +1968,13 @@ export function ExpensesSuppliersView({
                     placeholder="+58 212 900-1122"
                     value={supplierForm.phone}
                     onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Correo Electrónico
                 </label>
                 <input
@@ -1675,22 +1982,22 @@ export function ExpensesSuppliersView({
                   placeholder="contacto@proveedor.com"
                   value={supplierForm.email}
                   onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateSupplierModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition"
+                  className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition shadow-lg shadow-teal-900/30"
+                  className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-bold transition shadow-md shadow-teal-600/30 cursor-pointer"
                 >
                   {isSubmitting ? "Guardando..." : "Guardar Proveedor"}
                 </button>
@@ -1702,31 +2009,31 @@ export function ExpensesSuppliersView({
 
       {/* ================= MODAL 4: REGISTRAR FACTURA DE PROVEEDOR ================= */}
       {showCreateInvoiceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <h3 className="text-base font-bold text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-400" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-lg shadow-2xl border border-neutral-200 text-neutral-800 relative animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                <FileText className="w-5 h-5 text-neutral-950" />
                 Registrar Factura de Proveedor
               </h3>
               <button
                 onClick={() => setShowCreateInvoiceModal(false)}
-                className="text-white/50 hover:text-white p-1"
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateInvoice} className="space-y-4 mt-4">
+            <form onSubmit={handleCreateInvoice} className="space-y-4 mt-4 text-xs">
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Proveedor Emisor *
                 </label>
                 <select
                   required
                   value={invoiceForm.supplierId}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, supplierId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                 >
                   <option value="">Seleccione el proveedor</option>
                   {suppliers.map((s) => (
@@ -1739,7 +2046,7 @@ export function ExpensesSuppliersView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Nº de Factura / Control *
                   </label>
                   <input
@@ -1748,11 +2055,11 @@ export function ExpensesSuppliersView({
                     placeholder="Ej: FAC-2026-901"
                     value={invoiceForm.invoiceNumber}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, invoiceNumber: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Monto Total ($ USD) *
                   </label>
                   <input
@@ -1762,14 +2069,14 @@ export function ExpensesSuppliersView({
                     placeholder="0.00"
                     value={invoiceForm.amount}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, amount: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Fecha de Emisión *
                   </label>
                   <input
@@ -1777,30 +2084,30 @@ export function ExpensesSuppliersView({
                     required
                     value={invoiceForm.issueDate}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, issueDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Fecha de Vencimiento
                   </label>
                   <input
                     type="date"
                     value={invoiceForm.dueDate}
                     onChange={(e) => setInvoiceForm({ ...invoiceForm, dueDate: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Categoría de Gasto Asociada
                 </label>
                 <select
                   value={invoiceForm.categoryId}
                   onChange={(e) => setInvoiceForm({ ...invoiceForm, categoryId: e.target.value })}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
                 >
                   <option value="">Seleccione categoría</option>
                   {categories.map((c) => (
@@ -1811,18 +2118,18 @@ export function ExpensesSuppliersView({
                 </select>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateInvoiceModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition"
+                  className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-lg shadow-indigo-900/30"
+                  className="px-5 py-2 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition shadow-md shadow-sm cursor-pointer"
                 >
                   {isSubmitting ? "Guardando..." : "Registrar Factura"}
                 </button>
@@ -1834,31 +2141,31 @@ export function ExpensesSuppliersView({
 
       {/* ================= MODAL 5: PAGAR FACTURA PROVEEDOR ================= */}
       {showPayInvoiceModal && selectedInvoiceToPay && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-slate-900 border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-3xl p-6 sm:p-8 w-full max-w-md shadow-2xl border border-neutral-200 text-neutral-800 relative animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div>
-                <h3 className="text-base font-bold text-white flex items-center gap-2">
-                  <CreditCard className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-bold text-neutral-900 flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-emerald-600" />
                   Pagar Factura a Proveedor
                 </h3>
-                <p className="text-xs text-white/60 mt-0.5">
+                <p className="text-xs text-neutral-500 mt-0.5">
                   Factura {selectedInvoiceToPay.invoiceNumber} — {selectedInvoiceToPay.supplierName}
                 </p>
               </div>
               <button
                 onClick={() => setShowPayInvoiceModal(false)}
-                className="text-white/50 hover:text-white p-1"
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handlePayInvoice} className="space-y-4 mt-4">
-              <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
+            <form onSubmit={handlePayInvoice} className="space-y-4 mt-4 text-xs">
+              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
                 <div>
-                  <div className="text-[10px] text-white/50 uppercase font-bold">Saldo Pendiente</div>
-                  <div className="text-lg font-black text-rose-300 font-mono">
+                  <div className="text-[10px] text-neutral-500 uppercase font-bold">Saldo Pendiente</div>
+                  <div className="text-lg font-black text-rose-600 font-mono">
                     ${parseFloat(selectedInvoiceToPay.pendingAmount || "0").toFixed(2)}
                   </div>
                 </div>
@@ -1870,14 +2177,14 @@ export function ExpensesSuppliersView({
                       amount: selectedInvoiceToPay.pendingAmount,
                     })
                   }
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 hover:bg-emerald-500/30 transition cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200 hover:bg-emerald-100 transition cursor-pointer"
                 >
                   Pagar Todo (100%)
                 </button>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Monto a Abonar / Pagar * ($ USD)
                 </label>
                 <input
@@ -1890,13 +2197,13 @@ export function ExpensesSuppliersView({
                   onChange={(e) =>
                     setPayInvoiceForm({ ...payInvoiceForm, amount: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Fecha de Pago *
                   </label>
                   <input
@@ -1906,11 +2213,11 @@ export function ExpensesSuppliersView({
                     onChange={(e) =>
                       setPayInvoiceForm({ ...payInvoiceForm, paymentDate: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-white/80 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Método de Pago
                   </label>
                   <select
@@ -1918,7 +2225,7 @@ export function ExpensesSuppliersView({
                     onChange={(e) =>
                       setPayInvoiceForm({ ...payInvoiceForm, method: e.target.value })
                     }
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
                   >
                     <option value="transfer">Transferencia Bancaria</option>
                     <option value="mobile_payment">Pago Móvil</option>
@@ -1929,7 +2236,7 @@ export function ExpensesSuppliersView({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-white/80 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Nº Referencia / Transferencia
                 </label>
                 <input
@@ -1939,27 +2246,231 @@ export function ExpensesSuppliersView({
                   onChange={(e) =>
                     setPayInvoiceForm({ ...payInvoiceForm, reference: e.target.value })
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-xs focus:outline-none font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-white/10">
+              <div className="pt-3 flex items-center justify-end gap-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowPayInvoiceModal(false)}
-                  className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition"
+                  className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg shadow-emerald-900/30"
+                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-md shadow-emerald-600/30 cursor-pointer"
                 >
                   {isSubmitting ? "Procesando..." : "Confirmar Pago"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: CONFIGURAR CATEGORÍAS DE GASTO ================= */}
+      {showCategorySettingsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-neutral-200 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+              <div className="flex items-center gap-2">
+                <div className="p-2 bg-purple-50 text-purple-600 rounded-xl">
+                  <Tag className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-neutral-900">
+                    Categorías de Gastos y Egresos
+                  </h3>
+                  <p className="text-xs text-neutral-400">
+                    Crea y administra las categorías para clasificar gastos, facturas y presupuestos.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setShowCategorySettingsModal(false);
+                  setEditingCategoryId(null);
+                  setCategoryForm({ name: "", description: "", color: "blue" });
+                }}
+                className="text-neutral-400 hover:text-neutral-600 p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Formulario para Crear / Editar */}
+            <form onSubmit={handleSaveCategory} className="py-4 border-b border-neutral-100 space-y-3 text-xs">
+              <div className="font-semibold text-neutral-700 flex items-center justify-between">
+                <span>{editingCategoryId ? "Editar Categoría" : "Nueva Categoría"}</span>
+                {editingCategoryId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingCategoryId(null);
+                      setCategoryForm({ name: "", description: "", color: "blue" });
+                    }}
+                    className="text-[11px] text-neutral-400 hover:text-neutral-600"
+                  >
+                    Cancelar edición
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-neutral-700 mb-1">Nombre *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Ej: Mantenimiento de Jardines, Pintura..."
+                    value={categoryForm.name}
+                    onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-neutral-700 mb-1">Color / Distintivo</label>
+                  <select
+                    value={categoryForm.color}
+                    onChange={(e) => setCategoryForm({ ...categoryForm, color: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition"
+                  >
+                    <option value="blue">Azul</option>
+                    <option value="indigo">Índigo</option>
+                    <option value="purple">Morado</option>
+                    <option value="emerald">Verde</option>
+                    <option value="amber">Ámbar / Amarillo</option>
+                    <option value="rose">Rojo / Rosa</option>
+                    <option value="cyan">Cian</option>
+                    <option value="neutral">Gris</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-neutral-700 mb-1">Descripción (Opcional)</label>
+                <input
+                  type="text"
+                  placeholder="Detalles sobre qué gastos se asignan aquí..."
+                  value={categoryForm.description}
+                  onChange={(e) => setCategoryForm({ ...categoryForm, description: e.target.value })}
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition"
+                />
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-bold transition shadow-sm cursor-pointer flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {isSubmitting ? "Guardando..." : editingCategoryId ? "Guardar Cambios" : "Agregar Categoría"}
+                </button>
+              </div>
+            </form>
+
+            {/* Listado de Categorías Existentes */}
+            <div className="flex-1 overflow-y-auto pt-3 space-y-2 pr-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 mb-2">
+                Categorías configuradas ({categories.length})
+              </div>
+              {categories.length === 0 ? (
+                <div className="text-center py-6 text-neutral-400 text-xs">
+                  No hay categorías registradas aún. Crea la primera arriba.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {categories.map((cat) => (
+                    <div
+                      key={cat.id}
+                      className="flex items-center justify-between p-2.5 rounded-xl border border-neutral-100 bg-neutral-50/50 hover:bg-neutral-50 transition"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className={`w-3 h-3 rounded-full shrink-0 ${
+                            cat.color === "indigo"
+                              ? "bg-indigo-500"
+                              : cat.color === "purple"
+                              ? "bg-purple-500"
+                              : cat.color === "emerald"
+                              ? "bg-emerald-500"
+                              : cat.color === "amber"
+                              ? "bg-amber-500"
+                              : cat.color === "rose"
+                              ? "bg-rose-500"
+                              : cat.color === "cyan"
+                              ? "bg-cyan-500"
+                              : cat.color === "neutral"
+                              ? "bg-neutral-500"
+                              : "bg-blue-500"
+                          }`}
+                        />
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-bold text-neutral-800">{cat.name}</span>
+                            {cat.isSystem && (
+                              <span className="text-[9px] px-1.5 py-0.2 rounded bg-neutral-200 text-neutral-600 font-semibold">
+                                Sistema
+                              </span>
+                            )}
+                          </div>
+                          {cat.description && (
+                            <p className="text-[11px] text-neutral-500 line-clamp-1">{cat.description}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCategoryId(cat.id);
+                            setCategoryForm({
+                              name: cat.name || "",
+                              description: cat.description || "",
+                              color: cat.color || "blue",
+                            });
+                          }}
+                          className="p-1.5 text-neutral-400 hover:text-purple-600 rounded-lg hover:bg-white transition cursor-pointer"
+                          title="Editar categoría"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        {!cat.isSystem && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat.id, cat.isSystem)}
+                            className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg hover:bg-white transition cursor-pointer"
+                            title="Eliminar categoría"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-neutral-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCategorySettingsModal(false);
+                  setEditingCategoryId(null);
+                  setCategoryForm({ name: "", description: "", color: "blue" });
+                }}
+                className="px-4 py-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl text-xs font-semibold transition cursor-pointer"
+              >
+                Cerrar
+              </button>
+            </div>
           </div>
         </div>
       )}

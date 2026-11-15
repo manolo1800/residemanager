@@ -13,23 +13,50 @@ import { RequestContextInterceptor } from "./common/interceptors/request-context
 
 async function bootstrap() {
 
+  const adapter = new FastifyAdapter({
+    logger: {
+      transport:
+        process.env.NODE_ENV !== "production"
+          ? {
+              target: "pino-pretty",
+              options: {
+                colorize: true,
+                translateTime: "SYS:standard",
+                ignore: "pid,hostname",
+              },
+            }
+          : undefined,
+    },
+  });
+
+  // Handle URL-encoded form data and custom JSON parser that allows empty body gracefully
+  (adapter as any).registerUrlencodedContentParser();
+  adapter.useBodyParser(
+    "application/json",
+    false,
+    {},
+    (_req: any, body: any, done: (err: Error | null, result?: any) => void) => {
+      if (!body || body.length === 0) {
+        done(null, undefined);
+        return;
+      }
+      const str = Buffer.isBuffer(body) ? body.toString("utf8") : String(body);
+      if (str.trim() === "") {
+        done(null, undefined);
+        return;
+      }
+      try {
+        done(null, JSON.parse(str));
+      } catch (err: any) {
+        err.statusCode = 400;
+        done(err, undefined);
+      }
+    }
+  );
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({
-      logger: {
-        transport:
-          process.env.NODE_ENV !== "production"
-            ? {
-                target: "pino-pretty",
-                options: {
-                  colorize: true,
-                  translateTime: "SYS:standard",
-                  ignore: "pid,hostname",
-                },
-              }
-            : undefined,
-      },
-    })
+    adapter
   );
 
   // Security headers & CORS

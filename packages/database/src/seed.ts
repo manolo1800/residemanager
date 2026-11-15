@@ -2,300 +2,109 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 import * as argon2 from "argon2";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import {
+  ensureAuthDatabaseExists,
+  runTenantSchemaMigrations,
+  seedTenantRolesAndPermissions,
+} from "./tenant-provisioning";
 
 const connectionString =
   process.env.DATABASE_URL || "postgresql://postgres:postgres@localhost:5432/sgc";
 
-const client = postgres(connectionString);
+let shardHost = "localhost";
+let shardPort = 5432;
+let shardDatabase = "sgc";
+let shardUser = "postgres";
+let shardPassword = "postgres";
+try {
+  const u = new URL(connectionString);
+  shardHost = u.hostname || shardHost;
+  shardPort = u.port ? parseInt(u.port, 10) : shardPort;
+  shardDatabase = u.pathname.replace(/^\//, "") || shardDatabase;
+  shardUser = decodeURIComponent(u.username || shardUser);
+  shardPassword = decodeURIComponent(u.password || shardPassword);
+} catch {
+  // ignore
+}
+
+const authDbHost = process.env.AUTH_DB_HOST || shardHost;
+const authDbPort = Number(process.env.AUTH_DB_PORT) || shardPort;
+const authDbName = process.env.AUTH_DB_DATABASE || shardDatabase || "sgc";
+const authDbUser = process.env.AUTH_DB_USERNAME || shardUser;
+const authDbPassword = process.env.AUTH_DB_PASSWORD || shardPassword;
+
+const client = postgres(connectionString, {
+  connection: { search_path: "tenant_demo,auth,public" },
+});
 const db = drizzle(client, { schema });
 
 async function seed() {
-  console.log("🌱 Starting seed...");
+  console.log("🌱 Starting seed (Central Auth DB + Tenant Schema 'tenant_demo')...");
 
-  // 1. Permissions
-  const permissionsList = [
-    // Identity
-    { module: "identity", action: "user.list", description: "List users" },
-    { module: "identity", action: "user.create", description: "Create user" },
-    { module: "identity", action: "user.update", description: "Update user" },
-    { module: "identity", action: "user.invite", description: "Invite user" },
-    { module: "identity", action: "user.deactivate", description: "Deactivate user" },
-    { module: "identity", action: "tenant.list", description: "List tenants" },
-    { module: "identity", action: "tenant.create", description: "Create tenant" },
-    { module: "identity", action: "tenant.update", description: "Update tenant" },
-    { module: "identity", action: "role.list", description: "List roles" },
-    { module: "identity", action: "permission.list", description: "List permissions" },
-    { module: "identity", action: "session.revoke", description: "Revoke sessions" },
-    // Condominiums
-    { module: "condominiums", action: "read", description: "View condominiums" },
-    { module: "condominiums", action: "create", description: "Create condominium" },
-    { module: "condominiums", action: "update", description: "Update condominium" },
-    { module: "condominiums", action: "switch", description: "Switch active condominium" },
-    { module: "condominiums", action: "condo.list", description: "List condominiums" },
-    { module: "condominiums", action: "condo.create", description: "Create condominium" },
-    { module: "condominiums", action: "condo.read", description: "Read condominium detail" },
-    { module: "condominiums", action: "condo.update", description: "Update condominium" },
-    { module: "condominiums", action: "condo.deactivate", description: "Deactivate condominium" },
-    { module: "condominiums", action: "structure.list", description: "List structures" },
-    { module: "condominiums", action: "structure.create", description: "Create structure" },
-    { module: "condominiums", action: "structure.update", description: "Update structure" },
-    { module: "condominiums", action: "structure.delete", description: "Delete structure" },
-    { module: "condominiums", action: "unit.list", description: "List units" },
-    { module: "condominiums", action: "unit.create", description: "Create unit" },
-    { module: "condominiums", action: "unit.update", description: "Update unit" },
-    { module: "condominiums", action: "unit.delete", description: "Delete unit" },
-    { module: "condominiums", action: "unit.import", description: "Import units via CSV" },
-    { module: "condominiums", action: "area.list", description: "List common areas" },
-    { module: "condominiums", action: "area.create", description: "Create common area" },
-    { module: "condominiums", action: "area.update", description: "Update common area" },
-    { module: "condominiums", action: "area.delete", description: "Delete common area" },
-    { module: "condominiums", action: "parking.list", description: "List parking spots" },
-    { module: "condominiums", action: "parking.create", description: "Create parking spot" },
-    { module: "condominiums", action: "parking.update", description: "Update parking spot" },
-    { module: "condominiums", action: "parking.delete", description: "Delete parking spot" },
-    { module: "condominiums", action: "settings.update", description: "Update operational settings" },
-    // Properties & Residents (M03)
-    { module: "properties", action: "person.list", description: "List persons" },
-    { module: "properties", action: "person.create", description: "Create person" },
-    { module: "properties", action: "person.update", description: "Update person" },
-    { module: "properties", action: "ownership.list", description: "List unit ownerships" },
-    { module: "properties", action: "ownership.create", description: "Assign owner to unit" },
-    { module: "properties", action: "transfer.create", description: "Create ownership transfer" },
-    { module: "properties", action: "transfer.approve", description: "Approve ownership transfer" },
-    { module: "properties", action: "transfer.reject", description: "Reject ownership transfer" },
-    { module: "residents", action: "link.list", description: "List resident link requests" },
-    { module: "residents", action: "link.create", description: "Create resident link request" },
-    { module: "residents", action: "link.approve", description: "Approve resident link request" },
-    { module: "residents", action: "link.reject", description: "Reject resident link request" },
-    { module: "residents", action: "properties.list", description: "List my properties" },
-    // Billing (M06)
-    { module: "billing", action: "fee.list", description: "List fee plans" },
-    { module: "billing", action: "fee.create", description: "Create fee plan" },
-    { module: "billing", action: "fee.update", description: "Update fee plan" },
-    { module: "billing", action: "fee.cancel", description: "Cancel fee plan" },
-    { module: "billing", action: "charge.list", description: "List unit charges" },
-    { module: "billing", action: "charge.generate", description: "Generate monthly unit charges" },
-    { module: "billing", action: "statement.read", description: "Read unit statement" },
-    { module: "billing", action: "morosity.read", description: "Read morosity panel" },
-    { module: "billing", action: "mora.list", description: "List mora rules" },
-    { module: "billing", action: "mora.create", description: "Create mora rule" },
-    { module: "billing", action: "rate.list", description: "List currency rates" },
-    { module: "billing", action: "rate.create", description: "Create currency rate" },
-    // Payments (M07)
-    { module: "payments", action: "method.list", description: "List payment methods" },
-    { module: "payments", action: "method.create", description: "Create payment method" },
-    { module: "payments", action: "method.update", description: "Update payment method" },
-    { module: "payments", action: "payment.list", description: "List payments" },
-    { module: "payments", action: "payment.read", description: "Read payment detail" },
-    { module: "payments", action: "payment.create", description: "Create payment" },
-    { module: "payments", action: "payment.register_admin", description: "Admin register payment" },
-    { module: "payments", action: "payment.approve", description: "Approve payment" },
-    { module: "payments", action: "payment.reject", description: "Reject payment" },
-    { module: "payments", action: "payment.complete_data", description: "Complete pending payment data" },
-    { module: "payments", action: "receipt.download", description: "Download receipt" },
-    // Expenses & Suppliers (M05 - F06)
-    { module: "expenses", action: "category.list", description: "List expense categories" },
-    { module: "expenses", action: "category.create", description: "Create expense category" },
-    { module: "expenses", action: "category.update", description: "Update expense category" },
-    { module: "expenses", action: "category.delete", description: "Delete expense category" },
-    { module: "expenses", action: "expense.list", description: "List expenses" },
-    { module: "expenses", action: "expense.create", description: "Create expense" },
-    { module: "expenses", action: "expense.update", description: "Update expense" },
-    { module: "expenses", action: "expense.cancel", description: "Cancel expense" },
-    { module: "expenses", action: "budget.list", description: "List budgets" },
-    { module: "expenses", action: "budget.create", description: "Create budget" },
-    { module: "expenses", action: "budget.update", description: "Update budget" },
-    { module: "expenses", action: "supplier.list", description: "List suppliers" },
-    { module: "expenses", action: "supplier.create", description: "Create supplier" },
-    { module: "expenses", action: "supplier.update", description: "Update supplier" },
-    { module: "expenses", action: "invoice.list", description: "List supplier invoices" },
-    { module: "expenses", action: "invoice.create", description: "Create supplier invoice" },
-    { module: "expenses", action: "invoice.pay", description: "Pay supplier invoice" },
-    // Staff & Payroll (M04 - F07)
-    { module: "staff", action: "staff.list", description: "List staff members" },
-    { module: "staff", action: "staff.create", description: "Create staff member" },
-    { module: "staff", action: "staff.update", description: "Update staff member" },
-    { module: "staff", action: "staff.deactivate", description: "Deactivate staff member" },
-    { module: "staff", action: "contract.list", description: "List staff contracts" },
-    { module: "staff", action: "contract.generate", description: "Generate staff contract PDF" },
-    { module: "staff", action: "template.list", description: "List contract templates" },
-    { module: "staff", action: "template.create", description: "Create contract template" },
-    { module: "staff", action: "attendance.list", description: "List staff attendance" },
-    { module: "staff", action: "attendance.create", description: "Record daily attendance" },
-    { module: "staff", action: "attendance.update", description: "Update attendance record" },
-    { module: "staff", action: "advance.list", description: "List staff advances" },
-    { module: "staff", action: "advance.create", description: "Create staff advance" },
-    { module: "staff", action: "advance.approve", description: "Approve staff advance" },
-    { module: "payroll", action: "period.list", description: "List payroll periods" },
-    { module: "payroll", action: "period.create", description: "Create payroll period" },
-    { module: "payroll", action: "period.close", description: "Close payroll period" },
-    { module: "payroll", action: "period.pay", description: "Pay payroll period" },
-    { module: "payroll", action: "item.list", description: "List payroll items" },
-    { module: "payroll", action: "receipt.download", description: "Download payroll receipt" },
-  ];
+  // 0. Ensure Central Auth DB & Tenant Schema 'tenant_demo'
+  await ensureAuthDatabaseExists({
+    host: authDbHost,
+    port: authDbPort,
+    database: authDbName,
+    username: authDbUser,
+    password: authDbPassword,
+  });
 
-  for (const perm of permissionsList) {
-    const existing = await db
-      .select()
-      .from(schema.permissions)
-      .where(eq(schema.permissions.module, perm.module));
-    const found = existing.find((p) => p.action === perm.action);
-    if (!found) {
-      await db.insert(schema.permissions).values(perm);
-    }
-  }
+  const authConnStr =
+    process.env.AUTH_DATABASE_URL ||
+    `postgresql://${encodeURIComponent(authDbUser)}:${encodeURIComponent(
+      authDbPassword
+    )}@${authDbHost}:${authDbPort}/${authDbName}`;
+  const authClient = postgres(authConnStr, {
+    connection: { search_path: "auth,public" },
+  });
+  const authDb = drizzle(authClient, { schema });
 
+  const executedMigrations = await runTenantSchemaMigrations(
+    client,
+    "tenant_demo"
+  );
 
-  // 2. System Roles
-  const systemRoles = [
-    { code: "super_admin", name: "Super Administrador", description: "Acceso global al SaaS", isSystem: true },
-    { code: "tenant_admin", name: "Admin de Tenant", description: "Dueño de administradora", isSystem: true },
-    { code: "condo_admin", name: "Admin de Condominio", description: "Administrador de residencia", isSystem: true },
-    { code: "board_member", name: "Junta de Condominio", description: "Miembro de junta", isSystem: true },
-    { code: "resident", name: "Residente / Propietario", description: "Habitante de unidad", isSystem: true },
-    { code: "accountant", name: "Contador / Auditor", description: "Auditor financiero", isSystem: true },
-    { code: "staff", name: "Personal", description: "Trabajador", isSystem: true },
-  ];
+  // 1 & 2. System Permissions & Roles in central auth schema
+  await seedTenantRolesAndPermissions(authDb);
 
-  for (const r of systemRoles) {
-    const existing = await db
-      .select()
-      .from(schema.roles)
-      .where(eq(schema.roles.code, r.code));
-    if (existing.length === 0) {
-      await db.insert(schema.roles).values(r);
-    }
-  }
-
-  // 2.1 Assign permissions to roles
-  const allPermissions = await db.select().from(schema.permissions);
-  const allRoles = await db.select().from(schema.roles);
-  const superAdminRole = allRoles.find((r) => r.code === "super_admin");
-  const tenantAdminRole = allRoles.find((r) => r.code === "tenant_admin");
-  const condoAdminRole = allRoles.find((r) => r.code === "condo_admin");
-  const residentRole = allRoles.find((r) => r.code === "resident");
-  const boardMemberRole = allRoles.find((r) => r.code === "board_member");
-  const accountantRole = allRoles.find((r) => r.code === "accountant");
-  const staffRole = allRoles.find((r) => r.code === "staff");
-
-  for (const perm of allPermissions) {
-    // SuperAdmin gets all permissions
-    if (superAdminRole) {
-      await db
-        .insert(schema.rolePermissions)
-        .values({ roleId: superAdminRole.id, permissionId: perm.id })
-        .onConflictDoNothing();
-    }
-    // TenantAdmin gets all condominium, properties, residents, billing, payments, expenses, staff, payroll, and identity perms
-    if (tenantAdminRole) {
-      if (
-        perm.module === "condominiums" ||
-        perm.module === "properties" ||
-        perm.module === "residents" ||
-        perm.module === "billing" ||
-        perm.module === "payments" ||
-        perm.module === "expenses" ||
-        perm.module === "staff" ||
-        perm.module === "payroll" ||
-        (perm.module === "identity" && !perm.action.startsWith("tenant."))
-      ) {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: tenantAdminRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-    // CondoAdmin gets condominium, properties, residents, billing, payments, expenses, staff, payroll, and user list/create
-    if (condoAdminRole) {
-      if (
-        perm.module === "condominiums" ||
-        perm.module === "properties" ||
-        perm.module === "residents" ||
-        perm.module === "billing" ||
-        perm.module === "payments" ||
-        perm.module === "expenses" ||
-        perm.module === "staff" ||
-        perm.module === "payroll" ||
-        (perm.module === "identity" && ["user.list", "user.create", "role.list"].includes(perm.action))
-      ) {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: condoAdminRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-    // Resident gets link.create, properties.list, statement.read, and payment perms
-    if (residentRole) {
-      if (
-        (perm.module === "residents" && ["link.create", "properties.list"].includes(perm.action)) ||
-        (perm.module === "condominiums" && perm.action === "read") ||
-        (perm.module === "billing" && perm.action === "statement.read") ||
-        (perm.module === "payments" && ["payment.create", "receipt.download", "method.list", "payment.read"].includes(perm.action))
-      ) {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: residentRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-    // Board member gets read perms
-    if (boardMemberRole) {
-      if (
-        (perm.module === "billing" && ["fee.list", "statement.read", "morosity.read"].includes(perm.action)) ||
-        (perm.module === "properties" && ["person.list", "ownership.list"].includes(perm.action)) ||
-        (perm.module === "condominiums" && perm.action === "read") ||
-        (perm.module === "payments" && ["payment.list", "payment.read", "receipt.download"].includes(perm.action)) ||
-        (perm.module === "expenses" && ["expense.list", "budget.list", "supplier.list", "invoice.list"].includes(perm.action)) ||
-        (perm.module === "staff" && ["staff.list", "contract.list", "attendance.list"].includes(perm.action)) ||
-        (perm.module === "payroll" && ["period.list", "item.list"].includes(perm.action))
-      ) {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: boardMemberRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-    // Accountant gets payroll read & close
-    if (accountantRole) {
-      if (perm.module === "payroll" || perm.module === "expenses" || perm.module === "billing") {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: accountantRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-    // Staff role gets own payroll receipt
-    if (staffRole) {
-      if (perm.module === "payroll" && perm.action === "receipt.download") {
-        await db
-          .insert(schema.rolePermissions)
-          .values({ roleId: staffRole.id, permissionId: perm.id })
-          .onConflictDoNothing();
-      }
-    }
-  }
-
-  // 3. Demo Tenant
-  const existingTenant = await db
+  // 3. Demo Tenant in central auth.tenants
+  const existingAuthTenant = await authDb
     .select()
-    .from(schema.tenants)
-    .where(eq(schema.tenants.slug, "demo"));
+    .from(schema.authTenants)
+    .where(eq(schema.authTenants.subdominio, "demo"));
   let demoTenantId: string;
-  if (existingTenant.length === 0) {
-    const [inserted] = await db
-      .insert(schema.tenants)
+  if (existingAuthTenant.length === 0) {
+    const [insertedAuthTenant] = await authDb
+      .insert(schema.authTenants)
       .values({
-        name: "Administradora Demo SGC",
-        slug: "demo",
+        nombreEmpresa: "Administradora Demo SGC",
+        subdominio: "demo",
+        schemaName: "tenant_demo",
+        dbHost: process.env.SHARD_1_HOST || "postgres",
+        dbPort: shardPort,
+        dbDatabase: shardDatabase,
+        dbUsername: shardUser,
+        dbPassword: shardPassword,
+        maxPoolSize: 10,
+        estado: "active",
+        plan: "mvp",
         primaryLocale: "es",
         primaryTimezone: "America/Caracas",
-        status: "active",
+        dateFormat: "DD/MM/YYYY",
       })
       .returning();
-    demoTenantId = inserted.id;
+    demoTenantId = insertedAuthTenant.id;
+
+    for (const migrationName of executedMigrations) {
+      await authDb.insert(schema.tenantMigrations).values({
+        idTenant: demoTenantId,
+        migrationName,
+      });
+    }
   } else {
-    demoTenantId = existingTenant[0].id;
+    demoTenantId = existingAuthTenant[0].id;
   }
 
   // 4. Demo Condominium
@@ -327,20 +136,64 @@ async function seed() {
     demoCondoId = existingCondo[0].id;
   }
 
-  // 5. SuperAdmin User
+  // 5. SuperAdmin User (in central auth.usuarios_globales + auth.usuarios_tenants + local tenant_demo.users)
   const adminEmail = "admin@sgc.app";
+  const passwordHash = await argon2.hash("Admin1234*!", {
+    type: argon2.argon2id,
+  });
+
+  const existingGlobalUser = await authDb
+    .select()
+    .from(schema.usuariosGlobales)
+    .where(eq(schema.usuariosGlobales.email, adminEmail));
+
+  let superUserId: string;
+  if (existingGlobalUser.length === 0) {
+    const [insertedGlobal] = await authDb
+      .insert(schema.usuariosGlobales)
+      .values({
+        email: adminEmail,
+        fullName: "Super Administrador SGC",
+        passwordHash,
+        isSuperAdmin: true,
+        locale: "es",
+        timezone: "America/Caracas",
+        status: "active",
+      })
+      .returning();
+    superUserId = insertedGlobal.id;
+  } else {
+    superUserId = existingGlobalUser[0].id;
+  }
+
+  const existingGlobalLink = await authDb
+    .select()
+    .from(schema.usuariosTenants)
+    .where(
+      and(
+        eq(schema.usuariosTenants.idUsuario, superUserId),
+        eq(schema.usuariosTenants.idTenant, demoTenantId)
+      )
+    );
+  if (existingGlobalLink.length === 0) {
+    await authDb.insert(schema.usuariosTenants).values({
+      idUsuario: superUserId,
+      idTenant: demoTenantId,
+      idUsuarioLocal: superUserId,
+      rolAcceso: "super_admin",
+      estaActivo: true,
+    });
+  }
+
   const existingUser = await db
     .select()
     .from(schema.users)
     .where(eq(schema.users.email, adminEmail));
-  let superUserId: string;
   if (existingUser.length === 0) {
-    const passwordHash = await argon2.hash("Admin1234*!", {
-      type: argon2.argon2id,
-    });
-    const [inserted] = await db
+    await db
       .insert(schema.users)
       .values({
+        id: superUserId,
         email: adminEmail,
         fullName: "Super Administrador SGC",
         passwordHash,
@@ -348,29 +201,50 @@ async function seed() {
         locale: "es",
         status: "active",
       })
-      .returning();
-    superUserId = inserted.id;
+      .onConflictDoNothing();
+  } else {
+    superUserId = existingUser[0].id;
+  }
 
-    // Assign super_admin role on demo tenant
-    const superAdminRole = await db
+  // Assign super_admin role on demo tenant in auth.user_tenant_roles and tenant_demo.user_condominium_access
+  const superAdminRoleRows = await db
+    .select()
+    .from(schema.roles)
+    .where(eq(schema.roles.code, "super_admin"));
+  if (superAdminRoleRows.length > 0) {
+    const existingTenantRole = await db
       .select()
-      .from(schema.roles)
-      .where(eq(schema.roles.code, "super_admin"));
-    if (superAdminRole.length > 0) {
+      .from(schema.userTenantRoles)
+      .where(
+        and(
+          eq(schema.userTenantRoles.userId, superUserId),
+          eq(schema.userTenantRoles.tenantId, demoTenantId)
+        )
+      );
+    if (existingTenantRole.length === 0) {
       await db.insert(schema.userTenantRoles).values({
         userId: superUserId,
         tenantId: demoTenantId,
-        roleId: superAdminRole[0].id,
+        roleId: superAdminRoleRows[0].id,
       });
+    }
 
+    const existingCondoAccess = await db
+      .select()
+      .from(schema.userCondominiumAccess)
+      .where(
+        and(
+          eq(schema.userCondominiumAccess.userId, superUserId),
+          eq(schema.userCondominiumAccess.condominiumId, demoCondoId)
+        )
+      );
+    if (existingCondoAccess.length === 0) {
       await db.insert(schema.userCondominiumAccess).values({
         userId: superUserId,
         condominiumId: demoCondoId,
-        roleId: superAdminRole[0].id,
+        roleId: superAdminRoleRows[0].id,
       });
     }
-  } else {
-    superUserId = existingUser[0].id;
   }
 
   // 6. Demo Physical Structures (condo_structures)
@@ -741,70 +615,77 @@ async function seed() {
       ])
       .returning();
 
-    // 10.3 Monthly Budgets for Current Period (2026-10)
-    const currentPeriod = "2026-10";
-    await db.insert(schema.budgets).values([
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catElevators.id,
-        period: currentPeriod,
-        amount: "900.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Presupuesto mantenimiento rutinario ascensores",
-      },
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catSecurity.id,
-        period: currentPeriod,
-        amount: "1400.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Servicio de vigilancia privada",
-      },
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catCleaning.id,
-        period: currentPeriod,
-        amount: "400.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Insumos de limpieza y conserjería",
-      },
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catGardening.id,
-        period: currentPeriod,
-        amount: "300.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Mantenimiento mensual jardines",
-      },
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catUtilities.id,
-        period: currentPeriod,
-        amount: "500.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Servicios públicos comunes (luz + bombeo)",
-      },
-      {
-        tenantId: demoTenantId,
-        condominiumId: demoCondoId,
-        categoryId: catMaintenance.id,
-        period: currentPeriod,
-        amount: "600.00",
-        currency: "USD",
-        alertThresholdPct: "80.00",
-        notes: "Reparaciones menores y bombas",
-      },
-    ]);
+    // 10.3 Monthly Budgets for Periods (2026-10, 2026-11, and dynamic current month)
+    const basePeriods = ["2026-10", "2026-11"];
+    const dynamicNowPeriod = new Date().toISOString().slice(0, 7);
+    if (!basePeriods.includes(dynamicNowPeriod)) {
+      basePeriods.push(dynamicNowPeriod);
+    }
+
+    for (const p of basePeriods) {
+      await db.insert(schema.budgets).values([
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catElevators.id,
+          period: p,
+          amount: "900.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Presupuesto mantenimiento rutinario ascensores",
+        },
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catSecurity.id,
+          period: p,
+          amount: "1400.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Servicio de vigilancia privada",
+        },
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catCleaning.id,
+          period: p,
+          amount: "400.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Insumos de limpieza y conserjería",
+        },
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catGardening.id,
+          period: p,
+          amount: "300.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Mantenimiento mensual jardines",
+        },
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catUtilities.id,
+          period: p,
+          amount: "500.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Servicios públicos comunes (luz + bombeo)",
+        },
+        {
+          tenantId: demoTenantId,
+          condominiumId: demoCondoId,
+          categoryId: catMaintenance.id,
+          period: p,
+          amount: "600.00",
+          currency: "USD",
+          alertThresholdPct: "80.00",
+          notes: "Reparaciones menores y bombas",
+        },
+      ]);
+    }
 
     // 10.4 Direct Expenses
     await db.insert(schema.expenses).values([
@@ -869,6 +750,38 @@ async function seed() {
         isBankCommission: true,
         paymentMethod: "transfer",
         referenceNumber: "DEB-BAN-0091",
+        createdBy: superUserId,
+      },
+      {
+        tenantId: demoTenantId,
+        condominiumId: demoCondoId,
+        categoryId: catElevators.id,
+        supplierId: suppSchindler.id,
+        concept: "Mantenimiento preventivo ascensores Noviembre",
+        description: "Revisión electromecánica mensual de ascensores Torre A y Torre B",
+        amount: "850.00",
+        currency: "USD",
+        expenseDate: "2026-11-04",
+        status: "paid",
+        paymentMethod: "transfer",
+        referenceNumber: "TRANS-SCH-9011",
+        receiptUrl: "https://minio.residmanager.local/receipts/exp_schindler_nov.pdf",
+        createdBy: superUserId,
+      },
+      {
+        tenantId: demoTenantId,
+        condominiumId: demoCondoId,
+        categoryId: catCleaning.id,
+        supplierId: suppCleaning.id,
+        concept: "Reposición insumos de limpieza y conserjería",
+        description: "Bolsas, cloro y detergentes multiuso",
+        amount: "180.00",
+        currency: "USD",
+        expenseDate: "2026-11-08",
+        status: "paid",
+        paymentMethod: "mobile_payment",
+        referenceNumber: "PAGOMOVIL-9102",
+        receiptUrl: "https://minio.residmanager.local/receipts/fact_limpieza_nov.jpg",
         createdBy: superUserId,
       },
     ]);
@@ -1237,6 +1150,7 @@ Vigente desde: {{hire_date}}.`,
   console.log(`🏢 Tenant: Administradora Demo SGC (${demoTenantId})`);
   console.log(`🏠 Condominium: Residencias El Ávila (${demoCondoId})`);
 
+  await authClient.end();
   await client.end();
 }
 

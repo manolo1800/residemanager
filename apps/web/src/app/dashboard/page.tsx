@@ -32,8 +32,10 @@ import {
   Home,
   ShieldCheck,
   Sparkles,
+  User,
 } from "lucide-react";
 import { fetchApi, getCurrentUser, logout } from "../../lib/api";
+import { generateCondominiumCode } from "@sgc/contracts";
 import { MonthlyChart } from "./components/MonthlyChart";
 import { SavingsChart } from "./components/SavingsChart";
 import { UpcomingBills } from "./components/UpcomingBills";
@@ -46,6 +48,7 @@ import { BillingView } from "./components/BillingView";
 import { PaymentsManagementView } from "./components/PaymentsManagementView";
 import { ExpensesSuppliersView } from "./components/ExpensesSuppliersView";
 import { StaffPayrollView } from "./components/StaffPayrollView";
+import { ReportsView } from "./components/ReportsView";
 
 export default function DashboardPage() {
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -91,6 +94,19 @@ export default function DashboardPage() {
   const [commonAreas, setCommonAreas] = useState<any[]>([]);
   const [parkingSpots, setParkingSpots] = useState<any[]>([]);
   const [condoDetails, setCondoDetails] = useState<any>(null);
+  const [dashboardSummary, setDashboardSummary] = useState({
+    totalBudgeted: 0,
+    totalSpent: 0,
+    totalRemaining: 0,
+    budgetPercentage: 0,
+    totalIncome: 0,
+    totalExpenses: 0,
+    netBalance: 0,
+    totalBilled: 0,
+    totalPending: 0,
+    totalRecovered: 0,
+    upcomingBills: [] as any[],
+  });
 
   // Modals
   const [showNewCondoModal, setShowNewCondoModal] = useState(false);
@@ -121,12 +137,18 @@ export default function DashboardPage() {
     name: string;
     kind: string;
     floors: number | string;
-    position: number | string;
+    housingCount: number | string;
+    numberingType: string;
+    hasPrivateParking: boolean;
+    parkingSpotsPerOwner: number | string;
   }>({
     name: "",
     kind: "building",
     floors: 1,
-    position: 0,
+    housingCount: 1,
+    numberingType: "floor_apt_number",
+    hasPrivateParking: false,
+    parkingSpotsPerOwner: 1,
   });
 
   const [newUnitForm, setNewUnitForm] = useState<{
@@ -179,8 +201,8 @@ export default function DashboardPage() {
     partialPaymentsEnabled: boolean;
   }>({
     baseCurrency: "USD",
-    foreignCurrency: "VES",
-    foreignCurrencyEnabled: true,
+    foreignCurrency: "",
+    foreignCurrencyEnabled: false,
     taxExempt: false,
     taxRate: 16,
     moraType: "percentage",
@@ -254,18 +276,60 @@ export default function DashboardPage() {
 
   // 2. Load Active Condominium Data
   useEffect(() => {
-    if (!selectedCondoId) return;
+    if (!selectedCondoId) {
+      setCondoDetails(null);
+      setStructures([]);
+      setUnits([]);
+      setCommonAreas([]);
+      setParkingSpots([]);
+      setDashboardSummary({
+        totalBudgeted: 0,
+        totalSpent: 0,
+        totalRemaining: 0,
+        budgetPercentage: 0,
+        totalIncome: 0,
+        totalExpenses: 0,
+        netBalance: 0,
+        totalBilled: 0,
+        totalPending: 0,
+        totalRecovered: 0,
+        upcomingBills: [],
+      });
+      return;
+    }
 
     async function loadData() {
       try {
-        const [condo, structList, unitRes, areaList, parkingList] =
-          await Promise.all([
-            fetchApi<any>(`/condominiums/${selectedCondoId}`),
-            fetchApi<any[]>(`/condominiums/${selectedCondoId}/structures`),
-            fetchApi<any>(`/condominiums/${selectedCondoId}/units?limit=100`),
-            fetchApi<any[]>(`/condominiums/${selectedCondoId}/common-areas`),
-            fetchApi<any[]>(`/condominiums/${selectedCondoId}/parking-spots`),
-          ]);
+        const currentPeriod = new Date().toISOString().slice(0, 7);
+        const [
+          condo,
+          structList,
+          unitRes,
+          areaList,
+          parkingList,
+          budgetsRes,
+          cashflowRes,
+          chargesRes,
+          invoicesRes,
+        ] = await Promise.all([
+          fetchApi<any>(`/condominiums/${selectedCondoId}`),
+          fetchApi<any[]>(`/condominiums/${selectedCondoId}/structures`),
+          fetchApi<any>(`/condominiums/${selectedCondoId}/units?limit=100`),
+          fetchApi<any[]>(`/condominiums/${selectedCondoId}/common-areas`),
+          fetchApi<any[]>(`/condominiums/${selectedCondoId}/parking-spots`),
+          fetchApi<any>(
+            `/budgets/summary?condominiumId=${selectedCondoId}&period=${currentPeriod}`
+          ).catch(() => null),
+          fetchApi<any>(
+            `/cashflow/summary?condominiumId=${selectedCondoId}&period=${currentPeriod}`
+          ).catch(() => null),
+          fetchApi<any[]>(
+            `/unit-charges?condominiumId=${selectedCondoId}&period=${currentPeriod}`
+          ).catch(() => []),
+          fetchApi<any[]>(
+            `/supplier-invoices?condominiumId=${selectedCondoId}`
+          ).catch(() => []),
+        ]);
 
         setCondoDetails(condo);
         setStructures(structList);
@@ -273,12 +337,57 @@ export default function DashboardPage() {
         setCommonAreas(areaList);
         setParkingSpots(parkingList);
 
+        const chargesList = Array.isArray(chargesRes) ? chargesRes : [];
+        const totalBilled = chargesList.reduce(
+          (sum, c) => sum + (parseFloat(c.amount || "0") || 0),
+          0
+        );
+        const totalRecovered = chargesList.reduce(
+          (sum, c) => sum + (parseFloat(c.paidAmount || "0") || 0),
+          0
+        );
+        const totalPending = Math.max(0, totalBilled - totalRecovered);
+
+        const invoicesList = Array.isArray(invoicesRes) ? invoicesRes : [];
+        const upcomingBills = invoicesList
+          .filter((inv) => inv.status !== "paid")
+          .map((inv) => ({
+            id: inv.id,
+            title:
+              inv.notes ||
+              `Factura #${inv.invoiceNumber}${inv.supplierName ? ` (${inv.supplierName})` : ""}`,
+            dueDate: inv.dueDate ? `Vence ${inv.dueDate}` : "Pendiente",
+            status:
+              inv.status === "overdue"
+                ? ("Urgent" as const)
+                : ("Pending" as const),
+            amount: Math.max(
+              0,
+              (parseFloat(inv.amount || "0") || 0) -
+              (parseFloat(inv.paidAmount || "0") || 0)
+            ),
+          }));
+
+        setDashboardSummary({
+          totalBudgeted: Number(budgetsRes?.totalBudgeted ?? 0),
+          totalSpent: Number(budgetsRes?.totalSpent ?? 0),
+          totalRemaining: Number(budgetsRes?.totalRemaining ?? 0),
+          budgetPercentage: Number(budgetsRes?.globalPercentage ?? 0),
+          totalIncome: Number(cashflowRes?.totalIncome ?? 0),
+          totalExpenses: Number(cashflowRes?.totalExpenses ?? 0),
+          netBalance: Number(cashflowRes?.netBalance ?? 0),
+          totalBilled,
+          totalPending,
+          totalRecovered,
+          upcomingBills,
+        });
+
         setSettingsForm({
           baseCurrency: condo.baseCurrency || "USD",
-          foreignCurrency: condo.foreignCurrency || "VES",
+          foreignCurrency: condo.foreignCurrency || "",
           foreignCurrencyEnabled: condo.foreignCurrencyEnabled || false,
           taxExempt: condo.taxExempt || false,
-          taxRate: condo.taxRate ? parseFloat(condo.taxRate) : 16,
+          taxRate: condo.taxRate ? parseFloat(condo.taxRate) : 0,
           moraType: condo.moraType || "percentage",
           moraValue: condo.moraValue ? parseFloat(condo.moraValue) : 5,
           partialPaymentsEnabled: condo.partialPaymentsEnabled || false,
@@ -294,12 +403,24 @@ export default function DashboardPage() {
   const handleCreateCondo = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const codeToSend =
+        newCondoForm.code.trim() || generateCondominiumCode(newCondoForm.name);
       const created = await fetchApi<any>("/condominiums", {
         method: "POST",
-        body: JSON.stringify(newCondoForm),
+        body: JSON.stringify({
+          ...newCondoForm,
+          code: codeToSend,
+        }),
       });
       notify(`Condominio '${created.name}' creado con éxito`);
       setShowNewCondoModal(false);
+      setNewCondoForm({
+        code: "",
+        name: "",
+        type: "buildings",
+        address: "",
+        baseCurrency: "USD",
+      });
       setSelectedCondoId(created.id);
       setRefreshTrigger((prev) => prev + 1);
     } catch (err: any) {
@@ -314,18 +435,25 @@ export default function DashboardPage() {
       name: "",
       kind: "building",
       floors: 1,
-      position: 0,
+      housingCount: 1,
+      numberingType: "floor_apt_number",
+      hasPrivateParking: false,
+      parkingSpotsPerOwner: 1,
     });
     setShowNewStructModal(true);
   };
 
   const handleEditStruct = (s: any) => {
     setEditingStruct(s);
+    const kind = s.kind || "building";
     setNewStructForm({
       name: s.name || "",
-      kind: s.kind || "building",
+      kind,
       floors: s.floors ?? 1,
-      position: s.position ?? 0,
+      housingCount: s.housingCount ?? 1,
+      numberingType: s.numberingType || (kind === "building" ? "floor_apt_number" : "house_consecutive"),
+      hasPrivateParking: Boolean(s.hasPrivateParking),
+      parkingSpotsPerOwner: s.parkingSpotsPerOwner && s.parkingSpotsPerOwner > 0 ? s.parkingSpotsPerOwner : 1,
     });
     setShowNewStructModal(true);
   };
@@ -346,25 +474,54 @@ export default function DashboardPage() {
   const handleSaveStructure = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const isBuilding = newStructForm.kind === "building";
+      const hasPrivateParking = isBuilding && Boolean(newStructForm.hasPrivateParking);
+      const parkingSpotsPerOwner = hasPrivateParking
+        ? Math.max(1, Number(newStructForm.parkingSpotsPerOwner) || 1)
+        : 0;
+
       const payload = {
         name: newStructForm.name,
         kind: newStructForm.kind,
-        floors: Number(newStructForm.floors) || null,
-        position: Number(newStructForm.position) || 0,
+        floors: isBuilding ? (Number(newStructForm.floors) || 1) : null,
+        housingCount: Math.max(1, Number(newStructForm.housingCount) || 1),
+        numberingType: newStructForm.numberingType,
+        hasPrivateParking,
+        parkingSpotsPerOwner,
       };
 
       if (editingStruct) {
-        await fetchApi(`/condominiums/${selectedCondoId}/structures/${editingStruct.id}`, {
-          method: "PATCH",
-          body: JSON.stringify(payload),
-        });
-        notify(`Estructura '${newStructForm.name}' actualizada con éxito`);
+        const updated = await fetchApi<any>(
+          `/condominiums/${selectedCondoId}/structures/${editingStruct.id}`,
+          {
+            method: "PATCH",
+            body: JSON.stringify(payload),
+          }
+        );
+        const generatedParking = updated?.parkingSpotsCreated ?? 0;
+        const parkingMsg =
+          generatedParking > 0
+            ? ` y se autogeneraron ${generatedParking} puestos de estacionamiento vinculados`
+            : "";
+        notify(`Estructura '${newStructForm.name}' actualizada con éxito${parkingMsg}`);
       } else {
-        await fetchApi(`/condominiums/${selectedCondoId}/structures`, {
+        const created = await fetchApi<any>(`/condominiums/${selectedCondoId}/structures`, {
           method: "POST",
           body: JSON.stringify(payload),
         });
-        notify("Estructura física creada con éxito");
+        const generatedCount =
+          created?.unitsCount ??
+          (payload.kind === "building"
+            ? (payload.floors || 1) * payload.housingCount
+            : payload.housingCount);
+        const generatedParking = created?.parkingSpotsCreated ?? 0;
+        const parkingMsg =
+          generatedParking > 0
+            ? ` y ${generatedParking} puestos de estacionamiento vinculados`
+            : "";
+        notify(
+          `Estructura física creada con éxito junto con ${generatedCount} unidades residenciales autogeneradas${parkingMsg}`
+        );
       }
 
       setShowNewStructModal(false);
@@ -628,6 +785,7 @@ export default function DashboardPage() {
         method: "PATCH",
         body: JSON.stringify({
           ...settingsForm,
+          foreignCurrency: settingsForm.foreignCurrency || null,
           taxRate:
             settingsForm.taxRate === "" ? null : Number(settingsForm.taxRate),
           moraValue:
@@ -649,60 +807,56 @@ export default function DashboardPage() {
         : "$";
 
   return (
-    <div className="bg-gradient-to-br from-[#5a9fd4] via-[#4388c5] to-[#2d6ca3] h-screen w-screen text-[#1e293b] relative overflow-hidden flex">
-      {/* Background radial glow effects */}
-      <div className="absolute -top-32 -right-32 w-[600px] h-[600px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.18)_0%,transparent_70%)] pointer-events-none z-0" />
-      <div className="absolute top-1/2 -left-48 w-[500px] h-[500px] rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.08)_0%,transparent_70%)] pointer-events-none z-0" />
-
+    <div className="bg-[#FAF9F6] h-screen w-screen text-[#121215] font-sans relative overflow-hidden flex">
       {/* Notifications */}
       {actionSuccess && (
-        <div className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-4">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <span className="text-sm font-semibold">{actionSuccess}</span>
+        <div className="fixed top-5 right-5 z-50 bg-[#121215] text-white border border-[#C9A227]/40 px-5 py-3 rounded-xl shadow-beautiful-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-4">
+          <CheckCircle2 className="w-5 h-5 shrink-0 text-[#3FC07A]" />
+          <span className="text-sm font-medium">{actionSuccess}</span>
         </div>
       )}
       {actionError && (
-        <div className="fixed top-5 right-5 z-50 bg-rose-600 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-4">
+        <div className="fixed top-5 right-5 z-50 bg-red-600 text-white px-5 py-3 rounded-xl shadow-beautiful-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-4">
           <AlertCircle className="w-5 h-5 shrink-0" />
-          <span className="text-sm font-semibold">{actionError}</span>
+          <span className="text-sm font-medium">{actionError}</span>
         </div>
       )}
 
       {/* Backdrop para mobile drawer del sidebar */}
       {isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 lg:hidden animate-in fade-in"
+          className="fixed inset-0 bg-[#121215]/65 backdrop-blur-sm z-40 lg:hidden animate-in fade-in"
           onClick={() => setIsMobileSidebarOpen(false)}
         />
       )}
 
-      {/* ================= SIDEBAR LATERAL A LA IZQUIERDA (FIJO) ================= */}
+      {/* ================= SIDEBAR LATERAL (OBSIDIAN & GOLD) ================= */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 h-screen z-50 flex flex-col transition-all duration-300 ease-in-out border-r border-white/20 bg-[#2d6ca3]/95 lg:bg-white/10 backdrop-blur-2xl text-white shadow-2xl ${isMobileSidebarOpen
-            ? "translate-x-0 w-72"
-            : "-translate-x-full lg:translate-x-0"
-          } ${isSidebarCollapsed ? "lg:w-20" : "lg:w-72"} shrink-0 select-none overflow-hidden`}
+        className={`fixed lg:sticky top-0 left-0 h-screen z-50 flex flex-col transition-[width,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] bg-[#121215] text-zinc-300 border-r border-white/10 shadow-2xl ${isMobileSidebarOpen
+          ? "translate-x-0 w-[264px]"
+          : "-translate-x-full lg:translate-x-0"
+          } ${isSidebarCollapsed ? "lg:w-[76px]" : "lg:w-[264px]"} shrink-0 select-none overflow-hidden p-4`}
       >
         {/* Header del Sidebar: Logo y Control de Colapso */}
-        <div className="h-16 px-4 flex items-center justify-between border-b border-white/15 shrink-0">
+        <div className={`flex items-center min-h-[44px] relative ${isSidebarCollapsed ? "flex-col gap-2.5" : "gap-2.5"}`}>
           <Link
             href="/"
-            className="flex items-center gap-3 overflow-hidden text-white font-bold tracking-tight hover:opacity-90 transition group"
-            title="SGC ResidManager - Ir al inicio"
+            className="flex items-center gap-2.5 overflow-hidden text-white font-bold tracking-tight hover:opacity-95 transition group"
+            title="ResidManager — Inicio"
           >
-            <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center shadow-xs shrink-0 group-hover:scale-105 transition-transform">
-              <svg viewBox="0 0 24 24" className="w-5 h-5 fill-white">
+            <div className="w-11 h-11 rounded-[14px] bg-white text-neutral-950 flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+              <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current">
                 <path d="M12 2L2 7l10 5 10-5-10-5zm0 9l2.5-1.25L12 8.5l-2.5 1.25L12 11zm0 2.5l-5-2.5-5 2.5L12 22l10-8.5-5-2.5-5 2.5z" />
               </svg>
             </div>
             {!isSidebarCollapsed && (
               <div className="truncate">
-                <span className="text-base font-bold tracking-tight block leading-tight">
+                <b className="block text-white text-base font-bold leading-tight tracking-tight">
                   ResidManager
-                </span>
-                <span className="text-[10px] text-white/70 uppercase tracking-widest font-semibold block">
-                  SGC Condominios
-                </span>
+                </b>
+                <small className="block text-neutral-400 text-[10px] tracking-widest font-mono uppercase">
+                  ROOTFORM // SGC
+                </small>
               </div>
             )}
           </Link>
@@ -710,7 +864,7 @@ export default function DashboardPage() {
           {/* Botón cerrar en Mobile */}
           <button
             onClick={() => setIsMobileSidebarOpen(false)}
-            className="lg:hidden w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition cursor-pointer"
+            className="lg:hidden ml-auto w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition cursor-pointer"
             title="Cerrar menú"
           >
             <X className="w-4 h-4" />
@@ -719,72 +873,74 @@ export default function DashboardPage() {
           {/* Botón colapsar/expandir en Desktop */}
           <button
             onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-            className="hidden lg:flex w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 items-center justify-center text-white/80 hover:text-white transition cursor-pointer"
-            title={isSidebarCollapsed ? "Expandir sidebar" : "Contraer sidebar"}
+            className={`hidden lg:grid w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 place-items-center text-white transition cursor-pointer shrink-0 ${isSidebarCollapsed ? "m-0" : "ml-auto"
+              }`}
+            title={isSidebarCollapsed ? "Expandir menú" : "Contraer menú"}
+            aria-label={isSidebarCollapsed ? "Expandir menú" : "Contraer menú"}
+            aria-expanded={!isSidebarCollapsed}
           >
-            {isSidebarCollapsed ? (
-              <ChevronRight className="w-4 h-4" />
-            ) : (
-              <ChevronLeft className="w-4 h-4" />
-            )}
+            <ChevronLeft
+              className={`w-4 h-4 transition-transform duration-300 ${isSidebarCollapsed ? "rotate-180" : ""
+                }`}
+            />
           </button>
         </div>
 
-        {/* Tarjeta y Selector de Condominio Activo (Exclusivo en el Sidebar) */}
-        <div className="relative mx-3 my-3 shrink-0">
+        {/* Tarjeta y Selector de Condominio Activo */}
+        <div className={`relative ${isSidebarCollapsed ? "mt-3 p-1.5 bg-transparent border-0" : "my-4 p-3 rounded-2xl bg-neutral-900/90 border border-neutral-800"}`}>
           {!isSidebarCollapsed ? (
-            <div className="p-3 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-md">
-              <div className="flex items-center justify-between text-[10px] uppercase font-bold tracking-wider text-white/60 mb-1">
-                <span>Condominio Activo</span>
-                <span className="text-emerald-300 flex items-center gap-1 font-semibold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <>
+              <div className="flex justify-between items-center text-[9px] font-mono tracking-widest uppercase text-neutral-400 mb-2">
+                <span>CONDOMINIO ACTIVO</span>
+                <em className="not-italic text-emerald-400 font-semibold flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block animate-pulse" />
                   En línea
-                </span>
+                </em>
               </div>
               <button
                 onClick={() => setIsCondoSelectorOpen(!isCondoSelectorOpen)}
                 className="w-full flex items-center gap-2.5 text-left group cursor-pointer"
                 title="Cambiar condominio activo"
               >
-                <div className="w-8 h-8 rounded-xl bg-sky-500/30 text-white flex items-center justify-center shrink-0 border border-sky-400/30 group-hover:bg-sky-500/50 transition">
+                <div className="w-8 h-8 rounded-[10px] bg-neutral-800 border border-neutral-700 text-white flex items-center justify-center shrink-0 shadow-xs">
                   <Building2 className="w-4 h-4" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold text-white truncate group-hover:text-sky-200 transition">
+                  <b className="block text-white text-[13px] font-medium truncate group-hover:text-neutral-200 transition">
                     {condoDetails?.name || "Selecciona condominio"}
-                  </p>
-                  <p className="text-[10px] text-white/70 truncate">
-                    {condoDetails?.type === "houses" ? "Urbanización" : "Edificios"} • {condoDetails?.code || "SGC"}
-                  </p>
+                  </b>
+                  <small className="block text-neutral-400 text-[10px] truncate">
+                    {condoDetails?.type === "houses" ? "Urbanización" : "Edificios"} &bull; {condoDetails?.code || "SGC"}
+                  </small>
                 </div>
                 <ChevronDown
-                  className={`w-3.5 h-3.5 text-white/60 group-hover:text-white transition shrink-0 ${isCondoSelectorOpen ? "rotate-180" : ""
+                  className={`w-3.5 h-3.5 text-neutral-400 group-hover:text-white transition shrink-0 ${isCondoSelectorOpen ? "rotate-180" : ""
                     }`}
                 />
               </button>
-            </div>
+            </>
           ) : (
             <div className="flex justify-center">
               <button
                 onClick={() => setIsCondoSelectorOpen(!isCondoSelectorOpen)}
-                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition cursor-pointer"
+                className="w-9 h-9 rounded-xl bg-neutral-800 border border-neutral-700 text-white flex items-center justify-center shadow-xs transition hover:scale-105 cursor-pointer"
                 title={`Condominio: ${condoDetails?.name || "Cambiar"}`}
               >
-                <Building2 className="w-5 h-5 text-sky-200" />
+                <Building2 className="w-4 h-4" />
               </button>
             </div>
           )}
 
-          {/* Menú Desplegable de Condominios en el Sidebar */}
+          {/* Menú Desplegable de Condominios */}
           {isCondoSelectorOpen && (
             <>
               <div
                 className="fixed inset-0 z-40"
                 onClick={() => setIsCondoSelectorOpen(false)}
               />
-              <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-slate-100 p-3 z-50 animate-in fade-in zoom-in-95 space-y-2 text-slate-800">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-neutral-200 p-3 z-50 animate-in fade-in zoom-in-95 space-y-2 text-neutral-900">
+                <div className="flex items-center justify-between pb-2 border-b border-neutral-200">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500">
                     Cambiar Condominio
                   </span>
                   <button
@@ -792,7 +948,7 @@ export default function DashboardPage() {
                       setIsCondoSelectorOpen(false);
                       setShowNewCondoModal(true);
                     }}
-                    className="text-[11px] font-semibold text-sky-600 hover:text-sky-700 flex items-center gap-1 transition cursor-pointer"
+                    className="text-[11px] font-medium text-neutral-950 hover:text-neutral-700 flex items-center gap-1 transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     Nuevo
@@ -810,35 +966,35 @@ export default function DashboardPage() {
                           setIsCondoSelectorOpen(false);
                         }}
                         className={`w-full flex items-center justify-between p-2 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${isSelected
-                            ? "bg-sky-50 text-sky-700 border border-sky-200 shadow-2xs"
-                            : "hover:bg-slate-50 text-slate-700 border border-transparent"
+                          ? "bg-neutral-100 text-neutral-950 border border-neutral-300 shadow-2xs"
+                          : "hover:bg-neutral-50 text-neutral-700 border border-transparent"
                           }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div
                             className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${isSelected
-                                ? "bg-sky-600 text-white"
-                                : "bg-slate-100 text-slate-500"
+                              ? "bg-neutral-950 text-white"
+                              : "bg-neutral-100 text-neutral-600 border border-neutral-200"
                               }`}
                           >
                             <Building2 className="w-3.5 h-3.5" />
                           </div>
                           <div className="truncate">
                             <p className="truncate leading-tight font-bold">{c.name}</p>
-                            <p className="text-[10px] font-normal text-slate-400 leading-none mt-0.5">
-                              {c.type === "houses" ? "Urbanización" : "Edificios"} • {c.code}
+                            <p className="text-[10px] font-normal text-neutral-500 leading-none mt-0.5">
+                              {c.type === "houses" ? "Urbanización" : "Edificios"} &bull; {c.code}
                             </p>
                           </div>
                         </div>
                         {isSelected && (
-                          <Check className="w-4 h-4 text-sky-600 shrink-0 ml-1.5" />
+                          <Check className="w-4 h-4 text-neutral-950 shrink-0 ml-1.5" />
                         )}
                       </button>
                     );
                   })}
 
                   {condos.length === 0 && (
-                    <p className="text-xs text-slate-400 text-center py-2">
+                    <p className="text-xs text-neutral-400 text-center py-2">
                       No hay condominios registrados
                     </p>
                   )}
@@ -849,358 +1005,427 @@ export default function DashboardPage() {
         </div>
 
         {/* Menú de Navegación Vertical con Scroll */}
-        <div className="flex-1 overflow-y-auto px-3 py-2 space-y-4 text-xs font-medium custom-scrollbar">
+        <nav className="flex-1 overflow-y-auto space-y-1 my-1 custom-scrollbar pr-0.5">
           {isResidentOnly ? (
             <div className="space-y-1">
-              <div className={`px-2 text-[10px] uppercase font-bold tracking-wider text-white/50 mb-1 ${isSidebarCollapsed ? "hidden" : "block"}`}>
-                Portal Residente
+              <div
+                className={`text-[10px] font-mono tracking-widest uppercase text-neutral-500 font-semibold px-2.5 my-3 truncate ${isSidebarCollapsed ? "h-px bg-white/10 my-3 overflow-hidden text-[0px]" : "block"
+                  }`}
+              >
+                PORTAL RESIDENTE
               </div>
               <button
                 onClick={() => {
                   setActiveNavTab("resident-portal");
                   setIsMobileSidebarOpen(false);
                 }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "resident-portal"
-                    ? "bg-emerald-500/30 text-white font-bold border border-emerald-400/40 shadow-sm backdrop-blur-md"
-                    : "text-white/80 hover:bg-white/10 hover:text-white"
-                  } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "resident-portal"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
                 title="Mi Portal de Residente"
               >
-                <Home className="w-4 h-4 shrink-0 text-emerald-300" />
-                {!isSidebarCollapsed && <span className="truncate">Mi Portal de Residente</span>}
+                <Home className="w-[18px] h-[18px] shrink-0 text-emerald-400" />
+                {!isSidebarCollapsed && (
+                  <span className="flex-1 text-left truncate">Mi Portal de Residente</span>
+                )}
               </button>
             </div>
           ) : (
             <>
               {/* SECCIÓN 1: GESTIÓN PRINCIPAL */}
-              <div className="space-y-1">
-                <div className={`px-2 text-[10px] uppercase font-bold tracking-wider text-white/50 mb-1 ${isSidebarCollapsed ? "hidden" : "block"}`}>
-                  Gestión Principal
-                </div>
-
-                {/* Dashboard */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("dashboard");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "dashboard"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Dashboard Principal"
-                >
-                  <LayoutDashboard className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && <span className="truncate">Dashboard</span>}
-                </button>
-
-                {/* Residentes y Propietarios */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("owners");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "owners"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Residentes y Propietarios"
-                >
-                  <Users className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Residentes y Dueños</span>
-                      {units.length > 0 && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-normal ml-1">
-                          {units.length}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </button>
-
-                {/* Cobranza y Cuotas */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("billing");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "billing"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Cobranza y Cuotas"
-                >
-                  <Receipt className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && <span className="truncate">Cobranza y Cuotas</span>}
-                </button>
-
-                {/* Vista Portal Residente */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("resident-portal");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "resident-portal"
-                      ? "bg-emerald-500/30 text-white font-bold border border-emerald-400/40 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Vista Portal Residente"
-                >
-                  <Home className="w-4 h-4 shrink-0 text-emerald-300" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Vista Residente</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-400/30 text-emerald-200 font-semibold border border-emerald-400/30 ml-1">
-                        Portal
-                      </span>
-                    </div>
-                  )}
-                </button>
+              <div
+                className={`text-[10px] font-mono tracking-widest uppercase text-neutral-500 font-semibold px-2.5 my-3 truncate ${isSidebarCollapsed ? "h-px bg-white/10 my-3 overflow-hidden text-[0px]" : "block"
+                  }`}
+              >
+                GESTIÓN PRINCIPAL
               </div>
+
+              {/* Dashboard */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("dashboard");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Dashboard"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "dashboard"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Dashboard" : undefined}
+              >
+                <LayoutDashboard className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Dashboard</span>
+                ) : (
+                  activeNavTab === "dashboard" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Residentes y Dueños */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("owners");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Residentes y Dueños"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "owners"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Residentes y Dueños" : undefined}
+              >
+                <Users className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <>
+                    <span className="flex-1 text-left truncate">Residentes y Dueños</span>
+                    <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-neutral-800 text-neutral-300 border border-neutral-700">
+                      {units.length}
+                    </span>
+                  </>
+                ) : (
+                  activeNavTab === "owners" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Cobranza y Cuotas */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("billing");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Cobranza y Cuotas"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "billing"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Cobranza y Cuotas" : undefined}
+              >
+                <Receipt className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Cobranza y Cuotas</span>
+                ) : (
+                  activeNavTab === "billing" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Vista Residente */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("resident-portal");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Vista Residente"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "resident-portal"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Vista Residente" : undefined}
+              >
+                <Home className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Vista Residente</span>
+                ) : (
+                  activeNavTab === "resident-portal" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
 
               {/* SECCIÓN 2: OPERACIONES & FINANZAS */}
-              <div className="space-y-1 pt-2 border-t border-white/10">
-                <div className={`px-2 text-[10px] uppercase font-bold tracking-wider text-white/50 mb-1 ${isSidebarCollapsed ? "hidden" : "block"}`}>
-                  Operaciones y Finanzas
-                </div>
-
-                {/* Cuentas y Transacciones (Fase 5) */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("accounts");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "accounts"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Gestión de Cuentas y Pagos"
-                >
-                  <CreditCard className="w-4 h-4 shrink-0 text-emerald-200" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Cuentas y Pagos</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-400/30 text-emerald-200 font-semibold border border-emerald-400/30 ml-1">
-                        Fase 5
-                      </span>
-                    </div>
-                  )}
-                </button>
-
-                {/* Gastos y Proveedores (Fase 6) */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("expenses");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "expenses"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Gastos, Proveedores y Presupuestos"
-                >
-                  <TrendingDown className="w-4 h-4 shrink-0 text-rose-300" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Gastos y Egresos</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-rose-500/30 text-rose-200 font-semibold border border-rose-400/30 ml-1">
-                        Fase 6
-                      </span>
-                    </div>
-                  )}
-                </button>
-
-                {/* Personal y Nómina (Fase 7) */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("payroll");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "payroll"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Personal, Nómina, Asistencia y Contratos"
-                >
-                  <Users className="w-4 h-4 shrink-0 text-sky-300" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Personal y Nómina</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-sky-500/30 text-sky-200 font-semibold border border-sky-400/30 ml-1">
-                        Fase 7
-                      </span>
-                    </div>
-                  )}
-                </button>
-
-                {/* Reportes */}
-                <button
-                  onClick={() => {
-                    notify("Módulo de Reportes consolidado disponible en las próximas versiones.");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/75 hover:bg-white/10 hover:text-white transition cursor-pointer ${isSidebarCollapsed ? "justify-center px-2" : ""
-                    }`}
-                  title="Reportes Financieros y Gráficos"
-                >
-                  <PieChart className="w-4 h-4 shrink-0 text-amber-200" />
-                  {!isSidebarCollapsed && (
-                    <div className="flex-1 flex items-center justify-between min-w-0">
-                      <span className="truncate">Reportes y Métricas</span>
-                      <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 font-semibold border border-amber-300/30">
-                        Pronto
-                      </span>
-                    </div>
-                  )}
-                </button>
+              <div
+                className={`text-[10px] font-mono tracking-widest uppercase text-neutral-500 font-semibold px-2.5 my-3 truncate ${isSidebarCollapsed ? "h-px bg-white/10 my-3 overflow-hidden text-[0px]" : "block"
+                  }`}
+              >
+                OPERACIONES Y FINANZAS
               </div>
+
+              {/* Cuentas y Pagos */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("accounts");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Cuentas y Pagos"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "accounts"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Cuentas y Pagos" : undefined}
+              >
+                <CreditCard className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Cuentas y Pagos</span>
+                ) : (
+                  activeNavTab === "accounts" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Gastos y Egresos */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("expenses");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Gastos y Egresos"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "expenses"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Gastos y Egresos" : undefined}
+              >
+                <TrendingDown className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Gastos y Egresos</span>
+                ) : (
+                  activeNavTab === "expenses" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Personal y Nómina */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("payroll");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Personal y Nómina"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "payroll"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Personal y Nómina" : undefined}
+              >
+                <User className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Personal y Nómina</span>
+                ) : (
+                  activeNavTab === "payroll" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
+
+              {/* Reportes y Métricas */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("reports");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Reportes y Métricas"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "reports"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Reportes y Métricas" : undefined}
+              >
+                <PieChart className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Reportes y Métricas</span>
+                ) : (
+                  activeNavTab === "reports" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
 
               {/* SECCIÓN 3: SISTEMA */}
-              <div className="space-y-1 pt-2 border-t border-white/10">
-                <div className={`px-2 text-[10px] uppercase font-bold tracking-wider text-white/50 mb-1 ${isSidebarCollapsed ? "hidden" : "block"}`}>
-                  Sistema
-                </div>
-
-                {/* Configuraciones */}
-                <button
-                  onClick={() => {
-                    setActiveNavTab("settings");
-                    setIsMobileSidebarOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition cursor-pointer ${activeNavTab === "settings"
-                      ? "bg-white/20 text-white font-bold border border-white/25 shadow-sm backdrop-blur-md"
-                      : "text-white/75 hover:bg-white/10 hover:text-white"
-                    } ${isSidebarCollapsed ? "justify-center px-2" : ""}`}
-                  title="Configuraciones del Condominio"
-                >
-                  <Settings className="w-4 h-4 shrink-0" />
-                  {!isSidebarCollapsed && <span className="truncate">Configuraciones</span>}
-                </button>
+              <div
+                className={`text-[10px] font-mono tracking-widest uppercase text-neutral-500 font-semibold px-2.5 my-3 truncate ${isSidebarCollapsed ? "h-px bg-white/10 my-3 overflow-hidden text-[0px]" : "block"
+                  }`}
+              >
+                SISTEMA
               </div>
+
+              {/* Configuraciones */}
+              <button
+                onClick={() => {
+                  setActiveNavTab("settings");
+                  setIsMobileSidebarOpen(false);
+                }}
+                data-tip="Configuraciones"
+                className={`w-full flex items-center gap-3 px-3 py-2.5 my-0.5 rounded-xl font-semibold text-[13px] transition relative cursor-pointer ${activeNavTab === "settings"
+                  ? "bg-white text-neutral-950 font-bold shadow-md after:content-[''] after:absolute after:-right-4 after:top-1/2 after:-translate-y-1/2 after:w-[5px] after:h-6 after:rounded-l-[5px] after:bg-white"
+                  : "text-neutral-400 hover:text-white hover:bg-white/5"
+                  } ${isSidebarCollapsed ? "justify-center px-0" : ""}`}
+                title={isSidebarCollapsed ? "Configuraciones" : undefined}
+              >
+                <Settings className="w-[18px] h-[18px] shrink-0" />
+                {!isSidebarCollapsed ? (
+                  <span className="flex-1 text-left truncate">Configuraciones</span>
+                ) : (
+                  activeNavTab === "settings" && (
+                    <i className="w-2 h-2 rounded-full bg-white border-2 border-neutral-950 absolute top-2 right-2" />
+                  )
+                )}
+              </button>
             </>
           )}
-        </div>
+        </nav>
 
         {/* Footer del Sidebar: Perfil de Usuario y Logout */}
-        <div className="p-3 border-t border-white/15 shrink-0 bg-black/10">
-          <div className="flex items-center gap-3">
-            {currentUser?.avatarUrl ? (
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.fullName || "Usuario"}
-                className="w-9 h-9 rounded-full object-cover border border-white/40 shrink-0"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 via-indigo-600 to-indigo-700 text-white font-bold text-xs flex items-center justify-center border border-white/50 shadow-xs shrink-0 select-none">
-                {getUserInitials(currentUser?.fullName, currentUser?.email)}
-              </div>
-            )}
+        <div className="mt-auto pt-3 border-t border-neutral-800 flex items-center gap-2.5 px-1 shrink-0">
+          {currentUser?.avatarUrl ? (
+            <img
+              src={currentUser.avatarUrl}
+              alt={currentUser.fullName || "Usuario"}
+              className="w-[34px] h-[34px] rounded-full object-cover shrink-0 border border-neutral-700"
+            />
+          ) : (
+            <div className="w-[34px] h-[34px] rounded-full bg-neutral-800 border border-neutral-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              {getUserInitials(currentUser?.fullName, currentUser?.email)}
+            </div>
+          )}
 
-            {!isSidebarCollapsed && (
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-bold text-white truncate">
-                  {currentUser?.fullName || "Administrador"}
-                </p>
-                <p className="text-[10px] text-white/70 truncate">
-                  {currentUser?.email || "admin@sgc.app"}
-                </p>
-              </div>
-            )}
+          {!isSidebarCollapsed && (
+            <div className="min-w-0 flex-1">
+              <b className="block text-white text-xs font-semibold truncate">
+                {currentUser?.fullName || "Super Administrador SGC"}
+              </b>
+              <small className="block text-neutral-400 text-[10px] truncate">
+                {currentUser?.email || "admin@sgc.app"}
+              </small>
+            </div>
+          )}
 
-            <button
-              onClick={() => logout()}
-              className="w-8 h-8 rounded-lg bg-white/10 hover:bg-rose-500/80 text-white/80 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0"
-              title="Cerrar Sesión"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <button
+            onClick={() => logout()}
+            className={`text-neutral-400 hover:text-white p-1 rounded-lg transition cursor-pointer ${isSidebarCollapsed ? "hidden" : "ml-auto"
+              }`}
+            title="Cerrar sesión"
+            aria-label="Cerrar sesión"
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </aside>
 
       {/* ================= CONTENEDOR PRINCIPAL DERECHA ================= */}
-      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden relative z-10">
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden relative z-10 bg-[#FAF9F6]">
         {/* TOPBAR / BARRA SUPERIOR FIJA DESPEJADA */}
-        <header className="shrink-0 z-30 bg-[#4388c5]/40 backdrop-blur-md border-b border-white/15 px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-4">
+        <header className="shrink-0 z-30 bg-[#FAF9F6]/90 backdrop-blur-md border-b border-[#E8E4D9] px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3 sticky top-0">
           {/* Botón hamburguesa móvil + Título de sección activa */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               onClick={() => setIsMobileSidebarOpen(true)}
-              className="lg:hidden w-9 h-9 rounded-xl bg-white/20 hover:bg-white/30 flex items-center justify-center text-white transition shadow-xs cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-xl bg-white border border-[#E8E4D9] hover:border-[#C9A227]/60 flex items-center justify-center text-[#121215] transition shadow-beautiful-sm cursor-pointer shrink-0"
               title="Abrir menú lateral"
             >
-              <Menu className="w-5 h-5" />
+              <Menu className="w-4 h-4" />
             </button>
 
-            <div>
-              <h1 className="text-base sm:text-lg font-bold text-white tracking-tight leading-tight">
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-[17px] font-semibold text-[#121215] leading-tight truncate">
                 {activeNavTab === "dashboard" && "Dashboard General"}
                 {activeNavTab === "owners" && "Residentes y Propietarios"}
                 {activeNavTab === "billing" && "Cobranza y Facturación"}
                 {activeNavTab === "accounts" && "Gestión de Pagos y Comprobantes"}
                 {activeNavTab === "expenses" && "Gastos, Proveedores y Presupuestos"}
                 {activeNavTab === "payroll" && "Personal, Nómina y Asistencia"}
+                {activeNavTab === "reports" && "Reportes y Métricas Financieras"}
                 {activeNavTab === "resident-portal" && (isResidentOnly ? "Mi Portal de Residente" : "Vista Portal de Residente")}
                 {activeNavTab === "settings" && "Configuraciones del Condominio"}
               </h1>
-              <p className="text-[11px] text-white/75 hidden sm:block">
+              <p className="text-[11px] text-[#52525B] mt-0.5 hidden sm:block truncate">
                 {activeNavTab === "dashboard" && "Presupuesto, recaudación y salud financiera"}
                 {activeNavTab === "owners" && "Directorio de unidades, propietarios y estados de cuenta"}
                 {activeNavTab === "billing" && "Gestión de alícuotas, emisión de cuotas y conciliación"}
                 {activeNavTab === "accounts" && "Conciliación offline, pagos asistidos, aprobación y recibos oficiales"}
                 {activeNavTab === "expenses" && "Control de egresos operativos, cuentas por pagar y ejecución presupuestaria"}
                 {activeNavTab === "payroll" && "Contratos laborales, asistencia diaria, períodos de nómina y adelantos"}
+                {activeNavTab === "reports" && "Estados de cuenta, morosidad, flujo de caja, balance y conciliación"}
                 {activeNavTab === "resident-portal" && "Consultas de saldos, recibos de condominio y pagos"}
                 {activeNavTab === "settings" && "Estructuras físicas, unidades, espacios comunes y parámetros"}
               </p>
             </div>
           </div>
 
-          {/* Acciones de la derecha: Recargar, Notificaciones, Selector/Perfil */}
-          <div className="flex items-center gap-2.5">
-            {/* Badge de condominio activo en TopBar */}
-            {condoDetails?.name && (
-              <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 border border-white/20 text-white text-xs font-medium">
-                <Building2 className="w-3.5 h-3.5 text-sky-200" />
-                <span className="max-w-[140px] truncate">{condoDetails.name}</span>
+          {/* Acciones rápidas (1-click) + Selector, Recargar, Notificaciones, Perfil */}
+          <div className="flex items-center gap-2 shrink-0">
+            {!isResidentOnly && (
+              <div className="hidden sm:flex items-center gap-2 mr-1">
+                <button
+                  onClick={() => setShowPaymentModal(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold bg-[#121215] text-white hover:bg-[#1A1A1F] border border-[#C9A227]/30 transition cursor-pointer shadow-beautiful-sm"
+                  title="Registrar pago rápido"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#C9A227]" />
+                  <span>Pago</span>
+                </button>
+                <button
+                  onClick={() => setShowPayrollModal(true)}
+                  className="hidden md:inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold bg-white text-[#121215] hover:bg-[#F3E7C3]/30 border border-[#E8E4D9] transition cursor-pointer shadow-beautiful-sm"
+                  title="Agregar nómina rápida"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#C9A227]" />
+                  <span>Nómina</span>
+                </button>
               </div>
+            )}
+
+            {/* Pill de condominio activo en TopBar */}
+            {condoDetails?.name && (
+              <button
+                onClick={() => setIsCondoSelectorOpen(true)}
+                className="hidden xl:flex items-center gap-2 bg-white hover:bg-[#FBF6E6] border border-[#E8E4D9] rounded-xl px-3 py-2 text-xs font-medium text-[#121215] transition cursor-pointer shadow-beautiful-sm"
+              >
+                <Building2 className="w-3.5 h-3.5 text-[#C9A227]" />
+                <span className="max-w-[140px] truncate">{condoDetails.name}</span>
+                <ChevronDown className="w-3.5 h-3.5 text-[#52525B]" />
+              </button>
             )}
 
             <button
               onClick={() => setRefreshTrigger((p) => p + 1)}
               title="Recargar datos"
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition shadow-xs cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-white hover:bg-[#FBF6E6] border border-[#E8E4D9] flex items-center justify-center text-[#121215] transition cursor-pointer shadow-beautiful-sm"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
 
             <button
               title="Notificaciones"
-              className="w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white transition shadow-xs cursor-pointer relative"
+              className="w-9 h-9 rounded-xl bg-white hover:bg-[#FBF6E6] border border-[#E8E4D9] flex items-center justify-center text-[#121215] transition cursor-pointer relative shadow-beautiful-sm"
             >
               <Bell className="w-4 h-4" />
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-400 animate-pulse" />
+              <span className="absolute top-2 right-2 w-[7px] h-[7px] rounded-full bg-[#C9A227]" />
             </button>
 
             {/* Dropdown de Perfil de Usuario */}
             <div className="relative">
               <button
                 onClick={() => setIsProfileMenuOpen(!isProfileMenuOpen)}
-                className="flex items-center gap-2 p-0.5 rounded-full hover:ring-2 hover:ring-white/50 transition focus:outline-none cursor-pointer"
+                className="flex items-center gap-2.5 p-1 rounded-full hover:bg-neutral-100 transition focus:outline-none cursor-pointer"
                 title={`${currentUser?.fullName || "Administrador"} — Mi Cuenta`}
               >
                 {currentUser?.avatarUrl ? (
                   <img
                     src={currentUser.avatarUrl}
                     alt={currentUser.fullName || "Usuario"}
-                    className="w-9 h-9 rounded-full object-cover border-2 border-white/60 shadow-xs"
+                    className="w-[34px] h-[34px] rounded-full object-cover shrink-0 border border-neutral-300"
                   />
                 ) : (
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-sky-500 via-indigo-600 to-indigo-700 text-white font-bold text-xs flex items-center justify-center border-2 border-white/70 shadow-xs tracking-wider select-none">
+                  <div className="w-[34px] h-[34px] rounded-full bg-neutral-950 text-white font-bold text-xs flex items-center justify-center shrink-0 select-none shadow-xs">
                     {getUserInitials(currentUser?.fullName, currentUser?.email)}
                   </div>
                 )}
+                <div className="hidden lg:block text-left pr-1">
+                  <p className="text-xs font-semibold text-neutral-950 leading-tight truncate max-w-[120px]">
+                    {currentUser?.fullName?.split(" ")[0] || "Super Admin"}
+                  </p>
+                  <p className="text-[10px] text-neutral-500 leading-none mt-0.5 truncate max-w-[120px]">
+                    {isResidentOnly ? "Portal Residente" : "SGC Condominios"}
+                  </p>
+                </div>
               </button>
 
               {/* Menú Desplegable de Perfil */}
@@ -1211,46 +1436,47 @@ export default function DashboardPage() {
                     onClick={() => setIsProfileMenuOpen(false)}
                   />
 
-                  <div className="absolute right-0 top-12 w-64 sm:w-72 bg-white rounded-3xl shadow-2xl border border-slate-100 p-4 z-50 animate-in fade-in zoom-in-95 space-y-4 text-slate-800">
-                    {/* Cabecera del usuario estilo Gmail */}
+                  <div className="absolute right-0 top-12 w-64 sm:w-72 bg-white rounded-2xl shadow-2xl border border-neutral-200 p-4 z-50 animate-in fade-in zoom-in-95 space-y-4 text-neutral-900">
                     <div className="flex items-center gap-3">
                       {currentUser?.avatarUrl ? (
                         <img
                           src={currentUser.avatarUrl}
                           alt="Avatar"
-                          className="w-12 h-12 rounded-full object-cover border border-slate-200 shrink-0"
+                          className="w-12 h-12 rounded-full object-cover border border-neutral-200 shrink-0"
                         />
                       ) : (
-                        <div className="w-12 h-12 rounded-full bg-gradient-to-tr from-sky-500 via-indigo-600 to-indigo-700 text-white font-bold text-sm flex items-center justify-center shrink-0 tracking-wider shadow-inner">
+                        <div className="w-12 h-12 rounded-full bg-neutral-950 text-white font-bold text-sm flex items-center justify-center shrink-0 tracking-wider">
                           {getUserInitials(currentUser?.fullName, currentUser?.email)}
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold text-sm text-slate-800 truncate">
+                        <p className="font-semibold text-sm text-neutral-950 truncate">
                           {currentUser?.fullName || "Administrador"}
                         </p>
                         <p
-                          className="text-xs text-slate-500 truncate"
+                          className="text-xs text-neutral-500 truncate"
                           title={currentUser?.email}
                         >
                           {currentUser?.email || "admin@sgc.app"}
                         </p>
-                        <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border ${isResidentOnly
+                        <span
+                          className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-md border ${isResidentOnly
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            : "bg-sky-50 text-sky-700 border-sky-200"
-                          }`}>
+                            : "bg-neutral-100 text-neutral-800 border-neutral-200"
+                            }`}
+                        >
                           {isResidentOnly ? "Residente / Propietario" : "Administrador Principal"}
                         </span>
                       </div>
                     </div>
 
                     {/* Cerrar Sesión */}
-                    <div className="pt-2 border-t border-slate-100">
+                    <div className="pt-2 border-t border-neutral-200">
                       <button
                         onClick={() => logout()}
-                        className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-bold transition border border-rose-200/60 cursor-pointer"
+                        className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-neutral-100 hover:bg-neutral-200 text-neutral-900 rounded-xl text-xs font-semibold transition border border-neutral-200 cursor-pointer"
                       >
-                        <LogOut className="w-4 h-4" />
+                        <LogOut className="w-4 h-4 text-neutral-600" />
                         <span>Cerrar Sesión</span>
                       </button>
                     </div>
@@ -1261,200 +1487,288 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        {/* ÁREA DE CONTENIDO CON SCROLL EXCLUSIVO */}
+        {/* ÁREA DE CONTENIDO CON SCROLL */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 custom-scrollbar">
-          <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 flex flex-col">
+          <main className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 flex flex-col">
 
-            {/* ================= VISTA: DASHBOARD ================= */}
+            {/* WELCOME ONBOARDING STATE FOR ADMINS WITHOUT CONDOMINIUMS YET */}
+            {!isResidentOnly && condos.length === 0 && (
+              <div className="bg-gradient-to-r from-neutral-900 via-neutral-950 to-neutral-900 text-white rounded-2xl p-6 sm:p-8 border border-neutral-800 shadow-xl mb-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6 animate-in fade-in">
+                <div className="space-y-2 max-w-xl">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-400 font-semibold block">
+                    BIENVENIDO // PANEL DE ADMINISTRACIÓN MULTI-CONDOMINIO
+                  </span>
+                  <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                    ¡Bienvenido, {currentUser?.fullName || "Administrador"}!
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
+                    Tu cuenta administradora está activa. Como administrador puedes gestionar múltiples condominios desde este único panel. Registra tu primer condominio para comenzar a gestionar torres, casas, residentes, cobranzas y pagos.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowNewCondoModal(true)}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-neutral-950 hover:bg-neutral-100 font-semibold text-xs uppercase tracking-wider transition cursor-pointer shadow-lg shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  Crear Mi Primer Condominio
+                </button>
+              </div>
+            )}
+
+            {/* ================= VISTA: DASHBOARD GENERAL (OBSIDIAN & GOLD) ================= */}
             {activeNavTab === "dashboard" && !isResidentOnly && (
-              <div className="space-y-10 relative z-10 animate-in fade-in">
-                {/* HERO SECTION */}
-                <section className="flex flex-col lg:flex-row items-start lg:items-end justify-between gap-8">
-                  <div className="text-white space-y-2 max-w-xl">
-                    <h2 className="text-white/85 text-xs sm:text-sm font-normal">
-                      Planifica cada dólar, adelántate a las facturas y alcanza tus metas.
-                    </h2>
-                    <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight leading-tight">
-                      ¡Crea un presupuesto mejor!
-                    </h1>
+              <div className="space-y-5 relative z-10 animate-in fade-in">
+                {/* EXECUTIVE COMMAND STRIP: Compacto, cero relleno, acciones en 1 clic */}
+                <section className="bg-[#121215] text-white rounded-2xl p-4 sm:p-5 border border-[#C9A227]/25 shadow-beautiful-md relative overflow-hidden flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                  <div className="flex flex-col justify-between gap-3 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-widest bg-[#C9A227]/15 text-[#F0D47A] border border-[#C9A227]/30">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
+                        {condoDetails?.name || "Condominio"}
+                      </span>
+                      <span className="text-[11px] font-mono text-zinc-400">
+                        Periodo {new Date().toISOString().slice(0, 7)}
+                      </span>
+                    </div>
 
-                    {/* Hero Action Buttons */}
-                    <div className="flex flex-wrap items-center gap-3 pt-4">
+                    {/* Acciones rápidas en 1 clic */}
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => setShowPaymentModal(true)}
-                        className="px-6 py-3 rounded-full bg-[#1e293b] hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0"
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold bg-[#C9A227] text-[#121215] hover:bg-[#D4AF37] transition cursor-pointer shadow-sm"
                       >
-                        <Calendar className="w-4 h-4" />
+                        <CreditCard className="w-3.5 h-3.5" />
                         Registrar Pago
                       </button>
                       <button
                         onClick={() => setShowPayrollModal(true)}
-                        className="px-6 py-3 rounded-full bg-white hover:bg-slate-100 text-[#1e293b] text-xs sm:text-sm font-semibold flex items-center gap-2 shadow-lg transition-transform hover:-translate-y-0.5 active:translate-y-0"
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold bg-[#1A1A1F] text-white border border-white/15 hover:border-[#C9A227]/50 transition cursor-pointer"
                       >
-                        <Plus className="w-4 h-4" />
-                        Agregar Nominas
+                        <Plus className="w-3.5 h-3.5 text-[#C9A227]" />
+                        Agregar Nómina
+                      </button>
+                      <button
+                        onClick={() => setActiveNavTab("billing")}
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium bg-white/5 text-zinc-200 border border-white/10 hover:bg-white/10 transition cursor-pointer"
+                      >
+                        <Receipt className="w-3.5 h-3.5 text-[#C9A227]" />
+                        Cobranza
+                      </button>
+                      <button
+                        onClick={() => setActiveNavTab("reports")}
+                        className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium bg-white/5 text-zinc-200 border border-white/10 hover:bg-white/10 transition cursor-pointer"
+                      >
+                        <PieChart className="w-3.5 h-3.5 text-[#C9A227]" />
+                        Reportes
                       </button>
                     </div>
                   </div>
 
-                  {/* Hero Plan Glassmorphism Card */}
-                  <div className="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-6 text-white w-full lg:w-[320px] shadow-xl space-y-3">
-                    <div className="flex justify-between items-center text-xs font-semibold uppercase tracking-wider opacity-90">
-                      <span>Presupuesto Octubre</span>
-                      <span>24 Días</span>
-                    </div>
-                    <div className="text-3xl font-extrabold">
-                      {currencySymbol}8,400{" "}
-                      <span className="text-sm font-normal opacity-70">
-                        / {currencySymbol}11,600
+                  {/* Presupuesto Mensual Compacto */}
+                  <div className="w-full lg:w-[340px] shrink-0 p-3.5 sm:p-4 rounded-xl bg-[#1A1A1F] border border-white/10 text-white space-y-2">
+                    <div className="flex justify-between items-center text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                      <span>Presupuesto mensual</span>
+                      <span className="text-[#F0D47A] font-bold">
+                        {dashboardSummary.budgetPercentage}%
                       </span>
                     </div>
-                    <div className="flex justify-between items-center pt-1">
-                      <div className="inline-flex items-center gap-1.5 bg-white/15 px-3 py-1.5 rounded-full text-xs font-medium backdrop-blur-xs">
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        En meta este mes
-                      </div>
-                      <span className="text-xl font-extrabold">72%</span>
+                    <div className="text-2xl font-semibold leading-none tabular-nums text-white">
+                      {currencySymbol}
+                      {dashboardSummary.totalSpent.toLocaleString()}{" "}
+                      <small className="text-xs font-normal text-zinc-400">
+                        / {currencySymbol}
+                        {dashboardSummary.totalBudgeted.toLocaleString()}
+                      </small>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-[#C9A227] to-[#F0D47A] transition-all duration-500"
+                        style={{
+                          width: `${Math.min(100, dashboardSummary.budgetPercentage)}%`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex justify-between items-center text-[11px] text-zinc-300">
+                      <span className="flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 stroke-[3] text-[#3FC07A]" />
+                        {dashboardSummary.totalBudgeted > 0
+                          ? "En meta este mes"
+                          : "Sin presupuesto asignado"}
+                      </span>
+                      <span className="text-zinc-400 tabular-nums">
+                        Disp: {currencySymbol}
+                        {Math.max(0, dashboardSummary.totalBudgeted - dashboardSummary.totalSpent).toLocaleString()}
+                      </span>
                     </div>
                   </div>
                 </section>
 
-                {/* --- GRID DE CONTENIDO PRINCIPAL --- */}
+                {/* --- GRID DE CONTENIDO: 4 STATS A LA IZQUIERDA + RESUMEN MENSUAL A LA DERECHA --- */}
                 <div className="space-y-6">
-                  {/* Bloque Superior: 4 KPIs a la izquierda + Gráfico Resumen Mensual a la derecha */}
-                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-                    {/* 4 Tarjetas de Métricas en Grid 2x2 */}
-                    <div className="lg:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      {/* Tarjeta 1: Ingresos & Liquidez */}
-                      <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-100 flex flex-col justify-between hover:shadow-md transition">
-                        <div>
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                              Ingresos
-                              <br />& Liquidez
-                            </div>
-                            <div className="w-9 h-9 rounded-full bg-sky-50 text-sky-600 flex items-center justify-center">
-                              <Wallet className="w-4 h-4" />
-                            </div>
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+                    {/* 4 Stat Cards en Grid 2x2 */}
+                    <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      {/* Stat 1: Ingresos & Liquidez */}
+                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
+                              INGRESOS
+                            </small>
+                            <b className="text-xs font-semibold text-neutral-900">&amp; Liquidez</b>
                           </div>
-                          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-                            {currencySymbol}2,480{" "}
-                            <span className="text-sm text-slate-400 font-normal">
-                              / {currencySymbol}3,100
-                            </span>
+                          <div className="w-[38px] h-[38px] rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200 flex items-center justify-center shrink-0">
+                            <CreditCard className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-xs font-semibold text-rose-500 flex items-center gap-1.5 pt-2 border-t border-slate-50">
-                          <TrendingDown className="w-3.5 h-3.5" />
-                          80% utilizado &bull; 7 días restantes
+                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
+                          {currencySymbol}
+                          {dashboardSummary.totalIncome.toLocaleString()}{" "}
+                          <small className="text-xs text-neutral-500 font-normal">
+                            / {currencySymbol}
+                            {dashboardSummary.totalBilled.toLocaleString()}
+                          </small>
                         </div>
-                      </div>
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-neutral-600 flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
+                          <span>
+                            {dashboardSummary.totalBilled > 0
+                              ? Math.round(
+                                (dashboardSummary.totalIncome /
+                                  dashboardSummary.totalBilled) *
+                                100
+                              )
+                              : 0}
+                            % recaudado este mes
+                          </span>
+                        </div>
+                      </article>
 
-                      {/* Tarjeta 2: Gastos Operativos */}
-                      <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-100 flex flex-col justify-between hover:shadow-md transition">
-                        <div>
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                              Gastos
-                              <br /> Operativos
-                            </div>
-                            <div className="w-9 h-9 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                              <Receipt className="w-4 h-4" />
-                            </div>
+                      {/* Stat 2: Gastos Operativos */}
+                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
+                              GASTOS
+                            </small>
+                            <b className="text-xs font-semibold text-neutral-900">Operativos</b>
                           </div>
-                          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-                            {currencySymbol}624{" "}
-                            <span className="text-sm text-slate-400 font-normal">
-                              / {currencySymbol}900
-                            </span>
+                          <div className="w-[38px] h-[38px] rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200 flex items-center justify-center shrink-0">
+                            <Receipt className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-xs font-semibold text-emerald-600 flex items-center gap-1.5 pt-2 border-t border-slate-50">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          {currencySymbol}276 disponible este mes
+                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
+                          {currencySymbol}
+                          {dashboardSummary.totalExpenses.toLocaleString()}{" "}
+                          <small className="text-xs text-neutral-500 font-normal">
+                            / {currencySymbol}
+                            {dashboardSummary.totalBudgeted.toLocaleString()}
+                          </small>
                         </div>
-                      </div>
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {currencySymbol}
+                            {Math.max(
+                              0,
+                              dashboardSummary.totalBudgeted -
+                              dashboardSummary.totalExpenses
+                            ).toLocaleString()}{" "}
+                            disponible este mes
+                          </span>
+                        </div>
+                      </article>
 
-                      {/* Tarjeta 3: Total Por cobrar */}
-                      <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-100 flex flex-col justify-between hover:shadow-md transition">
-                        <div>
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                              Total
-                              <br />Por cobrar
-                            </div>
-                            <div className="w-9 h-9 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                              <CreditCard className="w-4 h-4" />
-                            </div>
+                      {/* Stat 3: Total Por Cobrar */}
+                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
+                              TOTAL
+                            </small>
+                            <b className="text-xs font-semibold text-neutral-900">Por Cobrar</b>
                           </div>
-                          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-                            {currencySymbol}386{" "}
-                            <span className="text-sm text-slate-400 font-normal">
-                              / {currencySymbol}650
-                            </span>
+                          <div className="w-[38px] h-[38px] rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200 flex items-center justify-center shrink-0">
+                            <FileSpreadsheet className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-xs font-semibold text-emerald-600 flex items-center gap-1.5 pt-2 border-t border-slate-50">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          {currencySymbol}264 recuperado este mes
+                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
+                          {currencySymbol}
+                          {dashboardSummary.totalPending.toLocaleString()}{" "}
+                          <small className="text-xs text-neutral-500 font-normal">
+                            / {currencySymbol}
+                            {dashboardSummary.totalBilled.toLocaleString()}
+                          </small>
                         </div>
-                      </div>
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5">
+                          <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {currencySymbol}
+                            {dashboardSummary.totalRecovered.toLocaleString()}{" "}
+                            recuperado este mes
+                          </span>
+                        </div>
+                      </article>
 
-                      {/* Tarjeta 4: Fondo de Mantenimiento */}
-                      <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-100 flex flex-col justify-between hover:shadow-md transition">
-                        <div>
-                          <div className="flex justify-between items-start mb-4">
-                            <div className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                              Fondo de
-                              <br />Mantenimiento
-                            </div>
-                            <div className="w-9 h-9 rounded-full bg-amber-50 text-amber-600 flex items-center justify-center">
-                              <Building className="w-4 h-4" />
-                            </div>
+                      {/* Stat 4: Fondo de Mantenimiento */}
+                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                        <div className="flex justify-between items-start">
+                          <div>
+                            <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
+                              FONDO DE
+                            </small>
+                            <b className="text-xs font-semibold text-neutral-900">Mantenimiento</b>
                           </div>
-                          <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 mb-2">
-                            {currencySymbol}410{" "}
-                            <span className="text-sm text-slate-400 font-normal">
-                              / {currencySymbol}500
-                            </span>
+                          <div className="w-[38px] h-[38px] rounded-xl bg-neutral-100 text-neutral-900 border border-neutral-200 flex items-center justify-center shrink-0">
+                            <Building2 className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-xs font-semibold text-rose-500 flex items-center gap-1.5 pt-2 border-t border-slate-50">
-                          <TrendingDown className="w-3.5 h-3.5" />
-                          82% utilizado &bull; vigilar egresos
+                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
+                          {currencySymbol}
+                          {Math.max(0, dashboardSummary.netBalance).toLocaleString()}{" "}
+                          <small className="text-xs text-neutral-500 font-normal">
+                            / {currencySymbol}
+                            {dashboardSummary.totalRemaining.toLocaleString()}
+                          </small>
                         </div>
-                      </div>
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-neutral-600 flex items-center gap-1.5">
+                          <TrendingDown className="w-3.5 h-3.5 shrink-0 text-amber-600" />
+                          <span>
+                            {dashboardSummary.budgetPercentage}% utilizado &bull; vigilar egresos
+                          </span>
+                        </div>
+                      </article>
                     </div>
 
-                    {/* Columna Derecha: Resumen Mensual (Chart Card) */}
-                    <div className="lg:col-span-1 h-full">
+                    {/* Columna Derecha: Resumen Mensual (Chart Card de residmanager.html) */}
+                    <div className="xl:col-span-5 h-full">
                       <MonthlyChart
                         currencySymbol={currencySymbol}
-                        availableAmount={3280}
+                        availableAmount={Math.max(0, dashboardSummary.netBalance)}
+                        spentAmount={dashboardSummary.totalExpenses}
                       />
                     </div>
                   </div>
 
-                  {/* Bloque Inferior: 2 Columnas Balanceadas (Progreso de Fondos + Obligaciones por Vencer) */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
-                    {/* Progreso Fondo de Emergencia / Metas */}
+                  {/* Bloque Inferior: Fondo de Reserva + Obligaciones por Vencer */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
                     <div className="h-full">
                       <SavingsChart
                         currencySymbol={currencySymbol}
-                        savedAmount={6800}
-                        goalAmount={10000}
+                        savedAmount={Math.max(0, dashboardSummary.netBalance)}
+                        goalAmount={dashboardSummary.totalBudgeted}
                         onManageGoals={() => setActiveNavTab("settings")}
                       />
                     </div>
 
-                    {/* Facturas por Vencer / Calendario */}
                     <div className="h-full">
                       <UpcomingBills
                         currencySymbol={currencySymbol}
+                        bills={dashboardSummary.upcomingBills}
                         onViewCalendar={() => {
                           notify("Calendario de vencimientos cargado.");
                         }}
-                        onPayBill={(b) => {
+                        onPayBill={() => {
                           setShowPaymentModal(true);
                         }}
                       />
@@ -1533,15 +1847,26 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {/* ================= VISTA: REPORTES Y MÉTRICAS (FASE 11) ================= */}
+            {activeNavTab === "reports" && (
+              <div className="relative z-10 animate-in fade-in space-y-6">
+                <ReportsView
+                  condoDetails={condoDetails}
+                  currentUser={currentUser}
+                  notify={notify}
+                />
+              </div>
+            )}
+
             {/* ================= VISTA: CONFIGURACIONES (ESTRUCTURAS, ESPACIOS, COBROS Y PAGOS) ================= */}
             {activeNavTab === "settings" && (
               <div className="relative z-10 animate-in fade-in space-y-6">
-                <div className="flex items-center justify-between text-white pb-2">
+                <div className="flex items-center justify-between text-[#0f172a] pb-2">
                   <div>
                     <h2 className="text-2xl font-extrabold tracking-tight">
                       Configuraciones del Condominio
                     </h2>
-                    <p className="text-xs text-white/80 mt-0.5">
+                    <p className="text-xs text-[#8791a7] mt-0.5">
                       Administra las estructuras físicas, unidades residenciales,
                       áreas comunes, estacionamientos y las reglas financieras de
                       cobros y pagos.
@@ -1550,7 +1875,7 @@ export default function DashboardPage() {
 
                   <button
                     onClick={() => setActiveNavTab("dashboard")}
-                    className="px-4 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition"
+                    className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-[#0f172a] border border-[#eef0f5] shadow-xs text-xs font-semibold transition cursor-pointer"
                   >
                     Volver al Dashboard
                   </button>
@@ -1608,50 +1933,70 @@ export default function DashboardPage() {
 
       {/* 3. Modal: Crear Nuevo Condominio */}
       {showNewCondoModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
             <div>
-              <h3 className="text-lg font-bold text-slate-900">
+              <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                ROOTFORM // CONDOMINIO
+              </span>
+              <h3 className="text-lg font-medium tracking-tight text-neutral-950 mt-0.5">
                 Crear Nuevo Condominio
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-neutral-500">
                 Registra un nuevo complejo bajo tu administradora
               </p>
             </div>
 
             <form onSubmit={handleCreateCondo} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">
-                  Código Único (Tenant)
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                  Nombre del Condominio *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="ej: RES-PARK"
-                  value={newCondoForm.code}
-                  onChange={(e) =>
-                    setNewCondoForm({ ...newCondoForm, code: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl uppercase font-bold"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">
-                  Nombre del Condominio
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="ej: Residencias Parque Central"
+                  placeholder="ej: Guaicaipuro"
                   value={newCondoForm.name}
-                  onChange={(e) =>
-                    setNewCondoForm({ ...newCondoForm, name: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  onChange={(e) => {
+                    const name = e.target.value;
+                    setNewCondoForm({
+                      ...newCondoForm,
+                      name,
+                      code: generateCondominiumCode(name),
+                    });
+                  }}
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 />
               </div>
+
               <div>
-                <label className="block font-semibold mb-1">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700">
+                    Código Único (Generado automáticamente)
+                  </label>
+                  <span className="text-[9px] font-mono font-bold tracking-wider uppercase text-emerald-800 bg-emerald-100 px-1.5 py-0.5 rounded">
+                    AUTO
+                  </span>
+                </div>
+                <input
+                  type="text"
+                  readOnly
+                  placeholder="ej: RES-GUAICAIPURO20261022"
+                  value={
+                    newCondoForm.code ||
+                    (newCondoForm.name
+                      ? generateCondominiumCode(newCondoForm.name)
+                      : "")
+                  }
+                  className="w-full px-3 py-2.5 bg-neutral-100 border border-neutral-300 rounded-xl font-mono font-bold text-neutral-800 cursor-default select-all"
+                />
+                <p className="text-[10px] text-neutral-500 mt-1 font-mono">
+                  Nomenclatura: RES- + Nombre + Incremental
+                </p>
+              </div>
+
+              <div>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Tipo de Complejo
                 </label>
                 <select
@@ -1659,7 +2004,7 @@ export default function DashboardPage() {
                   onChange={(e) =>
                     setNewCondoForm({ ...newCondoForm, type: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="buildings">
                     Edificios / Torres (Pisos y Apartamentos)
@@ -1670,7 +2015,9 @@ export default function DashboardPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-semibold mb-1">Dirección</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                  Dirección
+                </label>
                 <input
                   type="text"
                   placeholder="ej: Av. Principal con Calle 4"
@@ -1681,39 +2028,45 @@ export default function DashboardPage() {
                       address: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => setShowNewCondoModal(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm cursor-pointer"
                 >
                   Crear Condominio
                 </button>
               </div>
             </form>
+
           </div>
         </div>
       )}
 
       {/* 4. Modal: Estructura Física (Crear / Editar) */}
       {showNewStructModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingStruct ? "Editar Estructura Física" : "Crear Estructura Física"}
-            </h3>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                ROOTFORM // ESTRUCTURA
+              </span>
+              <h3 className="text-lg font-medium tracking-tight text-neutral-950 mt-0.5">
+                {editingStruct ? "Editar Estructura Física" : "Crear Estructura Física"}
+              </h3>
+            </div>
             <form onSubmit={handleSaveStructure} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Nombre</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Nombre</label>
                 <input
                   type="text"
                   required
@@ -1722,86 +2075,295 @@ export default function DashboardPage() {
                   onChange={(e) =>
                     setNewStructForm({ ...newStructForm, name: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl font-bold text-neutral-900"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Tipo de Estructura
                 </label>
                 <select
                   value={newStructForm.kind}
-                  onChange={(e) =>
-                    setNewStructForm({ ...newStructForm, kind: e.target.value })
-                  }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  onChange={(e) => {
+                    const nextKind = e.target.value;
+                    setNewStructForm({
+                      ...newStructForm,
+                      kind: nextKind,
+                      numberingType:
+                        nextKind === "building"
+                          ? "floor_apt_number"
+                          : "house_consecutive",
+                    });
+                  }}
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="building">Edificio / Torre</option>
                   <option value="block">Bloque / Manzana</option>
                   <option value="stage">Etapa / Sector</option>
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              {newStructForm.kind === "building" ? (
                 <div>
-                  <label className="block font-semibold mb-1">
-                    Cantidad de Pisos
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                    Tipo de Numeración / Nomenclatura
+                  </label>
+                  <select
+                    value={newStructForm.numberingType}
+                    onChange={(e) =>
+                      setNewStructForm({
+                        ...newStructForm,
+                        numberingType: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
+                  >
+                    <option value="floor_apt_number">
+                      a) N° de Piso + N° de Apartamento (ej: Piso 18, Apto 3 → 183)
+                    </option>
+                    <option value="consecutive_tower">
+                      b) N° Vivienda Consecutivo + Nombre de Torre (ej: Apto 3, Torre A → 3A)
+                    </option>
+                    <option value="floor_letter">
+                      c) N° de Piso + Letra de Apartamento (ej: Piso 18, Apto 3 → 18-C)
+                    </option>
+                    <option value="floor_zero_apt">
+                      d) N° de Piso + 0 + N° de Apartamento (ej: Piso 18, Apto 3 → 1803)
+                    </option>
+                  </select>
+                  <p className="text-[10px] text-neutral-500 mt-1">
+                    {newStructForm.numberingType === "floor_apt_number" &&
+                      "Fórmula: [N° Piso][N° Apto en el piso]. Ej: 4 aptos por piso, piso 18, apto 3 → 183."}
+                    {newStructForm.numberingType === "consecutive_tower" &&
+                      "Fórmula: [N° Consecutivo en la torre][Identificador de Torre]. Ej: Torre A, apto 3 → 3A."}
+                    {newStructForm.numberingType === "floor_letter" &&
+                      "Fórmula convencional: [N° Piso]-[Letra]. Ej: Piso 1 → 1-A, 1-B, 1-C."}
+                    {newStructForm.numberingType === "floor_zero_apt" &&
+                      "Fórmula centena: [N° Piso][01..99]. Ej: Piso 1, apto 3 → 103; Piso 18, apto 3 → 1803."}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                    Opción de Enumeración (Sector / Manzana / Bloque)
+                  </label>
+                  <select
+                    value={newStructForm.numberingType}
+                    onChange={(e) =>
+                      setNewStructForm({
+                        ...newStructForm,
+                        numberingType: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
+                  >
+                    <option value="house_consecutive">
+                      a) Número de vivienda consecutivo (ej: 1, 2, 3...)
+                    </option>
+                    <option value="sector_consecutive">
+                      b) Nombre de sector o manzana + Número consecutivo (ej: {newStructForm.name.trim() || "Manzana B"}-1)
+                    </option>
+                    <option value="owner_assigned">
+                      c) Nombre asignado por propietario (Queda "Por nombrar" para edición manual)
+                    </option>
+                  </select>
+                  <p className="text-[10px] text-neutral-500 mt-1">
+                    {newStructForm.numberingType === "house_consecutive" &&
+                      "Las viviendas se numerarán consecutivamente: 1, 2, 3..."}
+                    {newStructForm.numberingType === "sector_consecutive" &&
+                      `Las viviendas se numerarán con el nombre del sector/manzana y consecutivo: ${newStructForm.name.trim() || "Manzana B"}-1, ${newStructForm.name.trim() || "Manzana B"}-2...`}
+                    {newStructForm.numberingType === "owner_assigned" &&
+                      "Las viviendas se crearán sin código (null) y aparecerán como 'Por nombrar' para editarlas manualmente una por una."}
+                  </p>
+                </div>
+              )}
+              <div className={newStructForm.kind === "building" ? "grid grid-cols-2 gap-3" : "space-y-3"}>
+                {newStructForm.kind === "building" && (
+                  <div>
+                    <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                      Cantidad de Pisos
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={
+                        newStructForm.floors === "" ||
+                          isNaN(Number(newStructForm.floors))
+                          ? ""
+                          : newStructForm.floors
+                      }
+                      onChange={(e) =>
+                        setNewStructForm({
+                          ...newStructForm,
+                          floors:
+                            e.target.value === "" ? "" : Number(e.target.value),
+                        })
+                      }
+                      className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                    {newStructForm.kind === "building"
+                      ? "Cantidad de Viviendas (por piso)"
+                      : "Cantidad de Viviendas (por sector / manzana)"}
                   </label>
                   <input
                     type="number"
                     min="1"
+                    required
                     value={
-                      newStructForm.floors === "" ||
-                        isNaN(Number(newStructForm.floors))
+                      newStructForm.housingCount === "" ||
+                        isNaN(Number(newStructForm.housingCount))
                         ? ""
-                        : newStructForm.floors
+                        : newStructForm.housingCount
                     }
                     onChange={(e) =>
                       setNewStructForm({
                         ...newStructForm,
-                        floors:
+                        housingCount:
                           e.target.value === "" ? "" : Number(e.target.value),
                       })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                   />
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">
-                    Orden / Posición
-                  </label>
-                  <input
-                    type="number"
-                    value={
-                      newStructForm.position === "" ||
-                        isNaN(Number(newStructForm.position))
-                        ? ""
-                        : newStructForm.position
-                    }
-                    onChange={(e) =>
-                      setNewStructForm({
-                        ...newStructForm,
-                        position:
-                          e.target.value === "" ? "" : Number(e.target.value),
-                      })
-                    }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
-                  />
+                  <p className="text-[10px] text-neutral-500 mt-1">
+                    {newStructForm.kind === "building"
+                      ? "Número de viviendas (apartamentos) por cada piso del edificio."
+                      : "Número de viviendas (casas) en este sector, bloque o manzana."}
+                  </p>
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              {newStructForm.kind === "building" && (
+                <div className="bg-neutral-50 border border-neutral-200 rounded-xl p-3.5 space-y-3">
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(newStructForm.hasPrivateParking)}
+                      onChange={(e) =>
+                        setNewStructForm({
+                          ...newStructForm,
+                          hasPrivateParking: e.target.checked,
+                          parkingSpotsPerOwner: e.target.checked
+                            ? Math.max(1, Number(newStructForm.parkingSpotsPerOwner) || 1)
+                            : 1,
+                        })
+                      }
+                      className="h-4 w-4 rounded border-neutral-300 text-neutral-950 focus:ring-neutral-950"
+                    />
+                    <span className="font-semibold text-xs text-neutral-900">
+                      Estacionamiento privado
+                    </span>
+                  </label>
+
+                  {newStructForm.hasPrivateParking && (
+                    <div>
+                      <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
+                        Cantidad de estacionamientos por propietario
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={
+                          newStructForm.parkingSpotsPerOwner === "" ||
+                            isNaN(Number(newStructForm.parkingSpotsPerOwner))
+                            ? ""
+                            : newStructForm.parkingSpotsPerOwner
+                        }
+                        onChange={(e) =>
+                          setNewStructForm({
+                            ...newStructForm,
+                            parkingSpotsPerOwner:
+                              e.target.value === "" ? "" : Number(e.target.value),
+                          })
+                        }
+                        className="w-full px-3 py-2 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
+                      />
+                      <p className="text-[10px] text-neutral-500 mt-1">
+                        Al guardar, se autogenerarán los puestos de estacionamiento vinculados a cada vivienda creada.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {!editingStruct ? (
+                <div className="bg-sky-50 border border-sky-200 rounded-xl p-3 text-[11px] text-sky-900 space-y-1">
+                  <span className="font-bold block">
+                    Autogeneración de Unidades Residenciales:
+                  </span>
+                  {newStructForm.kind === "building" ? (
+                    <>
+                      <span className="block">
+                        Se crearán automáticamente{" "}
+                        <strong>
+                          {Math.max(1, Number(newStructForm.floors) || 1) *
+                            Math.max(1, Number(newStructForm.housingCount) || 1)}{" "}
+                          apartamentos
+                        </strong>{" "}
+                        ({Math.max(1, Number(newStructForm.floors) || 1)} pisos ×{" "}
+                        {Math.max(1, Number(newStructForm.housingCount) || 1)} por piso) con la fórmula seleccionada.
+                      </span>
+                      {newStructForm.hasPrivateParking &&
+                        Math.max(0, Number(newStructForm.parkingSpotsPerOwner) || 0) > 0 && (
+                          <span className="block text-emerald-800 font-medium pt-0.5">
+                            • También se autogenerarán{" "}
+                            <strong>
+                              {Math.max(1, Number(newStructForm.floors) || 1) *
+                                Math.max(1, Number(newStructForm.housingCount) || 1) *
+                                Math.max(1, Number(newStructForm.parkingSpotsPerOwner) || 1)}{" "}
+                              puestos de estacionamiento privados
+                            </strong>{" "}
+                            ({Math.max(1, Number(newStructForm.parkingSpotsPerOwner) || 1)} por vivienda) vinculados a cada unidad.
+                          </span>
+                        )}
+                    </>
+                  ) : (
+                    <span className="block">
+                      Se crearán automáticamente{" "}
+                      <strong>
+                        {Math.max(1, Number(newStructForm.housingCount) || 1)}{" "}
+                        viviendas (casas)
+                      </strong>{" "}
+                      {newStructForm.numberingType === "owner_assigned"
+                        ? "con identificación 'Por nombrar' (null) para ser editadas manualmente una por una."
+                        : "numeradas automáticamente según la fórmula seleccionada."}
+                    </span>
+                  )}
+                </div>
+              ) : (
+                newStructForm.kind === "building" &&
+                newStructForm.hasPrivateParking &&
+                Math.max(0, Number(newStructForm.parkingSpotsPerOwner) || 0) > 0 && (
+                  <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-[11px] text-emerald-900">
+                    <span className="font-bold block mb-0.5">
+                      Autogeneración de Estacionamientos al Actualizar:
+                    </span>
+                    <span>
+                      Al guardar los cambios, se autogenerarán los puestos de estacionamiento privados necesarios hasta completar{" "}
+                      <strong>
+                        {Math.max(1, Number(newStructForm.parkingSpotsPerOwner) || 1)} puesto(s) por vivienda
+                      </strong>{" "}
+                      vinculados a cada unidad de esta estructura.
+                    </span>
+                  </div>
+                )
+              )}
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowNewStructModal(false);
                     setEditingStruct(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm"
                 >
                   {editingStruct ? "Actualizar Estructura" : "Guardar"}
                 </button>
@@ -1813,14 +2375,19 @@ export default function DashboardPage() {
 
       {/* 5. Modal: Unidad (Crear / Editar) */}
       {showNewUnitModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingUnit ? "Editar Unidad Residencial" : "Registrar Unidad"}
-            </h3>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                ROOTFORM // UNIDAD
+              </span>
+              <h3 className="text-lg font-medium tracking-tight text-neutral-950 mt-0.5">
+                {editingUnit ? "Editar Unidad Residencial" : "Registrar Unidad"}
+              </h3>
+            </div>
             <form onSubmit={handleSaveUnit} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Código / Nomenclatura
                 </label>
                 <input
@@ -1831,11 +2398,11 @@ export default function DashboardPage() {
                   onChange={(e) =>
                     setNewUnitForm({ ...newUnitForm, code: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl font-bold text-neutral-900"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Estructura Asignada
                 </label>
                 <select
@@ -1846,7 +2413,7 @@ export default function DashboardPage() {
                       structureId: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="">(Sin estructura)</option>
                   {structures.map((s) => (
@@ -1858,20 +2425,20 @@ export default function DashboardPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Tipo</label>
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Tipo</label>
                   <select
                     value={newUnitForm.type}
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, type: e.target.value })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                   >
                     <option value="apartment">Apartamento</option>
                     <option value="house">Casa</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Piso</label>
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Piso</label>
                   <input
                     type="number"
                     value={
@@ -1887,13 +2454,13 @@ export default function DashboardPage() {
                           e.target.value === "" ? "" : Number(e.target.value),
                       })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                     Área (m²)
                   </label>
                   <input
@@ -1907,11 +2474,11 @@ export default function DashboardPage() {
                         areaM2: e.target.value,
                       })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">
+                  <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                     Alícuota (%)
                   </label>
                   <input
@@ -1925,12 +2492,12 @@ export default function DashboardPage() {
                         aliquotPct: e.target.value,
                       })
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                   />
                 </div>
               </div>
               <div>
-                <label className="block font-semibold mb-1">Estado</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Estado</label>
                 <select
                   value={newUnitForm.status}
                   onChange={(e) =>
@@ -1939,26 +2506,26 @@ export default function DashboardPage() {
                       status: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="active">Activa</option>
                   <option value="inactive">Inactiva</option>
                 </select>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowNewUnitModal(false);
                     setEditingUnit(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm"
                 >
                   {editingUnit ? "Actualizar Unidad" : "Guardar"}
                 </button>
@@ -1970,17 +2537,22 @@ export default function DashboardPage() {
 
       {/* 6. Modal: Importar CSV */}
       {showCsvModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-xl w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-xl w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
             <div className="flex items-center gap-2">
-              <FileSpreadsheet className="w-5 h-5 text-emerald-600" />
-              <h3 className="text-lg font-bold text-slate-900">
-                Importación Masiva de Unidades (CSV)
-              </h3>
+              <FileSpreadsheet className="w-5 h-5 text-neutral-950" />
+              <div>
+                <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                  ROOTFORM // DATA
+                </span>
+                <h3 className="text-lg font-medium tracking-tight text-neutral-950">
+                  Importación Masiva de Unidades (CSV)
+                </h3>
+              </div>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-neutral-500">
               Formato esperado:{" "}
-              <code className="bg-slate-100 px-1 py-0.5 rounded text-[11px]">
+              <code className="bg-neutral-100 px-1 py-0.5 rounded text-[11px] font-mono border border-neutral-200">
                 codigo,estructura,piso,tipo,area,alicuota
               </code>
             </p>
@@ -1990,19 +2562,19 @@ export default function DashboardPage() {
                 rows={6}
                 value={csvContent}
                 onChange={(e) => setCsvContent(e.target.value)}
-                className="w-full p-3 font-mono text-[11px] bg-slate-50 border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="w-full p-3 font-mono text-[11px] bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl"
               />
 
               {csvResult && (
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 space-y-2">
                   <div className="flex items-center justify-between font-bold">
-                    <span className="text-emerald-600">
+                    <span className="text-emerald-700">
                       Creadas: {csvResult.totalCreated}
                     </span>
-                    <span className="text-slate-500">
+                    <span className="text-neutral-600">
                       Procesadas: {csvResult.totalProcessed}
                     </span>
-                    <span className="text-rose-600">
+                    <span className="text-red-600">
                       Errores: {csvResult.errors.length}
                     </span>
                   </div>
@@ -2011,7 +2583,7 @@ export default function DashboardPage() {
                       {csvResult.errors.map((err: any, idx: number) => (
                         <div
                           key={idx}
-                          className="text-[11px] text-rose-600 bg-rose-50 p-1.5 rounded-lg"
+                          className="text-[11px] text-red-700 bg-red-50 p-1.5 rounded-lg border border-red-200"
                         >
                           Fila {err.row} ({err.code}): {err.message}
                         </div>
@@ -2021,20 +2593,20 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowCsvModal(false);
                     setCsvResult(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors"
                 >
                   Cerrar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm"
                 >
                   Procesar Importación
                 </button>
@@ -2046,14 +2618,19 @@ export default function DashboardPage() {
 
       {/* 7. Modal: Área Común (Crear / Editar) */}
       {showNewAreaModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingArea ? "Editar Área Común" : "Registrar Área Común"}
-            </h3>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                ROOTFORM // ESPACIO COMÚN
+              </span>
+              <h3 className="text-lg font-medium tracking-tight text-neutral-950 mt-0.5">
+                {editingArea ? "Editar Área Común" : "Registrar Área Común"}
+              </h3>
+            </div>
             <form onSubmit={handleSaveCommonArea} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">Nombre</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Nombre</label>
                 <input
                   type="text"
                   required
@@ -2062,17 +2639,17 @@ export default function DashboardPage() {
                   onChange={(e) =>
                     setNewAreaForm({ ...newAreaForm, name: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-bold"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl font-bold text-neutral-900"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Tipo</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Tipo</label>
                 <select
                   value={newAreaForm.type}
                   onChange={(e) =>
                     setNewAreaForm({ ...newAreaForm, type: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="pool">Piscina</option>
                   <option value="gym">Gimnasio</option>
@@ -2082,7 +2659,7 @@ export default function DashboardPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Capacidad Máxima (personas)
                 </label>
                 <input
@@ -2100,23 +2677,23 @@ export default function DashboardPage() {
                         e.target.value === "" ? "" : Number(e.target.value),
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowNewAreaModal(false);
                     setEditingArea(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm"
                 >
                   {editingArea ? "Actualizar Área" : "Guardar"}
                 </button>
@@ -2128,14 +2705,19 @@ export default function DashboardPage() {
 
       {/* 8. Modal: Puesto de Estacionamiento (Crear / Editar) */}
       {showNewParkingModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <h3 className="text-lg font-bold text-slate-900">
-              {editingParking ? "Editar Puesto de Estacionamiento" : "Registrar Puesto de Estacionamiento"}
-            </h3>
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl border border-neutral-300 space-y-4 text-neutral-900">
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-neutral-500 block">
+                ROOTFORM // ESTACIONAMIENTO
+              </span>
+              <h3 className="text-lg font-medium tracking-tight text-neutral-950 mt-0.5">
+                {editingParking ? "Editar Puesto de Estacionamiento" : "Registrar Puesto de Estacionamiento"}
+              </h3>
+            </div>
             <form onSubmit={handleSaveParking} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Código del Puesto
                 </label>
                 <input
@@ -2149,11 +2731,11 @@ export default function DashboardPage() {
                       code: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl uppercase font-bold"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl uppercase font-bold text-neutral-900"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Tipo</label>
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">Tipo</label>
                 <select
                   value={newParkingForm.type}
                   onChange={(e) =>
@@ -2162,14 +2744,14 @@ export default function DashboardPage() {
                       type: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="resident">Residente</option>
                   <option value="visitor">Visitante</option>
                 </select>
               </div>
               <div>
-                <label className="block font-semibold mb-1">
+                <label className="block font-medium uppercase tracking-wider text-[11px] text-neutral-700 mb-1">
                   Asignar a Unidad (Opcional)
                 </label>
                 <select
@@ -2180,7 +2762,7 @@ export default function DashboardPage() {
                       assignedUnitId: e.target.value,
                     })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                  className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900"
                 >
                   <option value="">(Sin asignar / Visitante)</option>
                   {units.map((u) => (
@@ -2190,20 +2772,20 @@ export default function DashboardPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3">
                 <button
                   type="button"
                   onClick={() => {
                     setShowNewParkingModal(false);
                     setEditingParking(null);
                   }}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl"
+                  className="px-4 py-2.5 border border-neutral-300 text-neutral-700 hover:bg-neutral-100 rounded-xl font-medium text-xs transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl"
+                  className="px-5 py-2.5 bg-neutral-950 hover:bg-neutral-800 text-white font-semibold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-sm"
                 >
                   {editingParking ? "Actualizar Puesto" : "Guardar"}
                 </button>

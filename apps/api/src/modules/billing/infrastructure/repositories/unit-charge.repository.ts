@@ -11,9 +11,74 @@ export class UnitChargeRepository {
     const [created] = await this.dbService.db
       .insert(unitCharges)
       .values(data)
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [unitCharges.unitId, unitCharges.feePlanId, unitCharges.period],
+        set: {
+          amountBase: data.amountBase,
+          taxAmount: data.taxAmount,
+          moraAmount: data.moraAmount,
+          totalAmount: data.totalAmount,
+          paidAmount: data.paidAmount,
+          currency: data.currency,
+          status: data.status,
+          dueDate: data.dueDate,
+          deletedAt: null,
+          updatedAt: new Date(),
+        },
+        setWhere: sql`${unitCharges.deletedAt} IS NOT NULL`,
+      })
       .returning();
     return created || null;
+  }
+
+  async findById(id: string, tenantId: string) {
+    const [result] = await this.dbService.db
+      .select()
+      .from(unitCharges)
+      .where(
+        and(
+          eq(unitCharges.id, id),
+          eq(unitCharges.tenantId, tenantId),
+          isNull(unitCharges.deletedAt)
+        )
+      );
+    return result || null;
+  }
+
+  async softDelete(id: string, tenantId: string) {
+    const [deleted] = await this.dbService.db
+      .update(unitCharges)
+      .set({
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(unitCharges.id, id),
+          eq(unitCharges.tenantId, tenantId),
+          isNull(unitCharges.deletedAt)
+        )
+      )
+      .returning();
+    return deleted || null;
+  }
+
+  async softDeleteMany(ids: string[], tenantId: string) {
+    if (!ids || ids.length === 0) return [];
+    return this.dbService.db
+      .update(unitCharges)
+      .set({
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          inArray(unitCharges.id, ids),
+          eq(unitCharges.tenantId, tenantId),
+          isNull(unitCharges.deletedAt)
+        )
+      )
+      .returning();
   }
 
   async findByUnitPlanAndPeriod(unitId: string, feePlanId: string, period: string, tenantId: string) {

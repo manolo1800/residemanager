@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../../../../common/database/database.service";
 import { budgets, expenseCategories } from "@sgc/database";
-import { and, eq, isNull, desc } from "drizzle-orm";
+import { and, eq, isNull, desc, sql } from "drizzle-orm";
 
 @Injectable()
 export class BudgetRepository {
@@ -22,7 +22,7 @@ export class BudgetRepository {
         category: expenseCategories,
       })
       .from(budgets)
-      .innerJoin(expenseCategories, eq(budgets.categoryId, expenseCategories.id))
+      .leftJoin(expenseCategories, eq(budgets.categoryId, expenseCategories.id))
       .where(
         and(
           eq(budgets.id, id),
@@ -66,7 +66,7 @@ export class BudgetRepository {
         tenantId: budgets.tenantId,
         condominiumId: budgets.condominiumId,
         categoryId: budgets.categoryId,
-        categoryName: expenseCategories.name,
+        categoryName: sql<string>`coalesce(${expenseCategories.name}, 'General')`,
         categoryColor: expenseCategories.color,
         period: budgets.period,
         amount: budgets.amount,
@@ -77,7 +77,7 @@ export class BudgetRepository {
         updatedAt: budgets.updatedAt,
       })
       .from(budgets)
-      .innerJoin(expenseCategories, eq(budgets.categoryId, expenseCategories.id))
+      .leftJoin(expenseCategories, eq(budgets.categoryId, expenseCategories.id))
       .where(and(...conditions))
       .orderBy(desc(budgets.period), expenseCategories.name);
   }

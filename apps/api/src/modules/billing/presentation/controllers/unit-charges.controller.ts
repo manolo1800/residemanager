@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { BillingService } from "../../application/services/billing.service";
 import { RequirePermission } from "../../../../common/decorators/permissions.decorator";
@@ -37,5 +37,19 @@ export class UnitChargesController {
   async applyMora(@Query("condominiumId") condominiumId: string) {
     await this.billingService.applyMora(condominiumId);
     return { success: true, message: "Mora recalculada exitosamente" };
+  }
+
+  @Post("bulk-delete")
+  @RequirePermission("billing:charge.generate")
+  @ApiOperation({ summary: "Soft-delete multiple unit charges" })
+  async deleteUnitChargesBulk(@Body() body: { ids: string[] }) {
+    return this.billingService.deleteUnitChargesBulk(body?.ids || []);
+  }
+
+  @Delete(":id")
+  @RequirePermission("billing:charge.generate")
+  @ApiOperation({ summary: "Soft-delete a unit charge" })
+  async deleteUnitCharge(@Param("id") id: string) {
+    return this.billingService.deleteUnitCharge(id);
   }
 }

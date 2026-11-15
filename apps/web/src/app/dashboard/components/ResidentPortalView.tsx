@@ -305,18 +305,18 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Welcome Banner */}
-      <div className="bg-gradient-to-r from-sky-900 via-indigo-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-sky-800/40">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-sky-500/10 to-transparent pointer-events-none" />
+      <div className="bg-[#0A0A0A] rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-neutral-800">
+        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-radial from-white/5 to-transparent pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 text-sky-300 text-xs font-semibold backdrop-blur-md border border-sky-400/30">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-800 text-neutral-300 text-xs font-semibold backdrop-blur-md border border-neutral-700">
               <Home className="w-3.5 h-3.5" />
               <span>Portal del Residente & Propietario</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Bienvenido, {currentUser?.fullName || "Residente"}
             </h1>
-            <p className="text-slate-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
+            <p className="text-neutral-300 text-xs sm:text-sm max-w-2xl leading-relaxed">
               Consulta tus inmuebles asignados, el estado de tus cuotas y realiza la vinculación
               directa con tus residencias y apartamentos mediante solicitud oficial a la administración.
             </p>
@@ -325,7 +325,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setActiveTab("search_link")}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition shadow-lg shadow-sky-500/25 cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs sm:text-sm flex items-center gap-2 transition shadow-lg shadow-sm cursor-pointer"
             >
               <KeyRound className="w-4 h-4" />
               <span>Vincular Nueva Propiedad</span>
@@ -342,13 +342,13 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
       </div>
 
       {/* Tabs */}
-      <div className="bg-white rounded-2xl p-2 shadow-xs border border-slate-200/80 flex flex-wrap gap-2 text-xs font-semibold">
+      <div className="bg-white rounded-2xl p-2 shadow-xs border border-neutral-200/80 flex flex-wrap gap-2 text-xs font-semibold">
         <button
           onClick={() => setActiveTab("properties")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "properties"
-              ? "bg-[#1e293b] text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
+              ? "bg-neutral-950 text-white shadow-sm"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           <Home className="w-4 h-4" />
@@ -364,8 +364,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           }}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "statements"
-              ? "bg-[#1e293b] text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
+              ? "bg-neutral-950 text-white shadow-sm"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           <Receipt className="w-4 h-4" />
@@ -388,7 +388,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "payments"
               ? "bg-emerald-600 text-white shadow-sm font-bold"
-              : "text-slate-600 hover:bg-slate-100"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           <CreditCard className="w-4 h-4 text-emerald-300" />
@@ -404,8 +404,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           onClick={() => setActiveTab("search_link")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer ${
             activeTab === "search_link"
-              ? "bg-[#1e293b] text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
+              ? "bg-neutral-950 text-white shadow-sm"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           <Search className="w-4 h-4" />
@@ -416,8 +416,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           onClick={() => setActiveTab("requests")}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl transition cursor-pointer relative ${
             activeTab === "requests"
-              ? "bg-[#1e293b] text-white shadow-sm"
-              : "text-slate-600 hover:bg-slate-100"
+              ? "bg-neutral-950 text-white shadow-sm"
+              : "text-neutral-600 hover:bg-neutral-100"
           }`}
         >
           <Clock className="w-4 h-4" />
@@ -434,20 +434,20 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
       {activeTab === "properties" && (
         <div className="space-y-4">
           {myProperties.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
+            <div className="bg-white rounded-3xl p-10 text-center border border-neutral-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
               <div className="w-16 h-16 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto border border-sky-100">
                 <Home className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-lg font-bold text-slate-800">No tienes inmuebles vinculados</h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <h3 className="text-lg font-bold text-neutral-800">No tienes inmuebles vinculados</h3>
+                <p className="text-xs text-neutral-500 leading-relaxed">
                   Para ver tus cuotas mensuales, recibos de pago y notificaciones de tu condominio,
                   vincula tu cuenta indicando la residencia donde habitas o tienes propiedades.
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("search_link")}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs font-bold shadow-md shadow-sky-500/20 cursor-pointer transition"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold shadow-md shadow-sky-500/20 cursor-pointer transition"
               >
                 <Search className="w-4 h-4" />
                 <span>Buscar mi Condominio</span>
@@ -458,7 +458,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
               {myProperties.map((prop) => (
                 <div
                   key={prop.ownershipId}
-                  className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200/80 hover:shadow-md transition space-y-4 flex flex-col justify-between"
+                  className="bg-white rounded-2xl p-6 shadow-sm border border-neutral-200/80 hover:shadow-md transition space-y-4 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
@@ -472,25 +472,25 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                     </div>
 
                     <div className="space-y-1">
-                      <div className="text-base font-extrabold text-slate-800">
+                      <div className="text-base font-extrabold text-neutral-800">
                         {prop.condominiumName}
                       </div>
-                      <div className="text-xs text-slate-500 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <div className="text-xs text-neutral-500 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
                         <span>{prop.condominiumAddress}</span>
                       </div>
-                      <div className="text-xs text-slate-400 pt-1">
+                      <div className="text-xs text-neutral-400 pt-1">
                         {prop.structureName ? `${prop.structureName} · ` : ""}Tipo: {prop.unitType}
                       </div>
                     </div>
 
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between text-xs text-slate-600">
+                    <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 flex items-center justify-between text-xs text-neutral-600">
                       <span>Titularidad activa desde:</span>
-                      <strong className="text-slate-800">{prop.startDate}</strong>
+                      <strong className="text-neutral-800">{prop.startDate}</strong>
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                  <div className="pt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
                     <span className="text-emerald-600 font-semibold flex items-center gap-1">
                       <ShieldCheck className="w-4 h-4" />
                       <span>Al día</span>
@@ -501,7 +501,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         setTransferUnitCode(prop.unitCode);
                         setShowTransferModal(true);
                       }}
-                      className="text-xs font-semibold text-indigo-600 hover:text-indigo-800 cursor-pointer flex items-center gap-1"
+                      className="text-xs font-semibold text-neutral-950 hover:text-neutral-950 cursor-pointer flex items-center gap-1"
                     >
                       <ArrowRightLeft className="w-3.5 h-3.5" />
                       <span>Traspasar Propiedad</span>
@@ -518,10 +518,10 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
       {activeTab === "statements" && (
         <div className="space-y-6">
           {myProperties.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
-              <Receipt className="w-12 h-12 text-slate-400 mx-auto opacity-60" />
-              <h3 className="text-lg font-bold text-slate-800">No tienes inmuebles vinculados</h3>
-              <p className="text-xs text-slate-500">
+            <div className="bg-white rounded-3xl p-10 text-center border border-neutral-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
+              <Receipt className="w-12 h-12 text-neutral-400 mx-auto opacity-60" />
+              <h3 className="text-lg font-bold text-neutral-800">No tienes inmuebles vinculados</h3>
+              <p className="text-xs text-neutral-500">
                 Vincula tu apartamento o casa para consultar tus cuotas, montos adeudados y estado de cuenta.
               </p>
             </div>
@@ -529,8 +529,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
             <div className="space-y-6">
               {/* Property Selector if multiple */}
               {myProperties.length > 1 && (
-                <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-3">
-                  <span className="text-xs font-bold text-slate-600">Seleccionar Inmueble:</span>
+                <div className="bg-white p-4 rounded-2xl border border-neutral-200 flex items-center gap-3">
+                  <span className="text-xs font-bold text-neutral-600">Seleccionar Inmueble:</span>
                   <div className="flex flex-wrap gap-2">
                     {myProperties.map((p) => (
                       <button
@@ -539,7 +539,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                           selectedStatementUnitId === p.unitId
                             ? "bg-indigo-600 text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                         }`}
                       >
                         Unidad {p.unitCode} ({p.condominiumName})
@@ -550,17 +550,17 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
               )}
 
               {statementLoading ? (
-                <div className="bg-white rounded-3xl p-12 text-center text-slate-500 flex items-center justify-center gap-2">
-                  <RefreshCw className="w-5 h-5 animate-spin text-indigo-600" />
+                <div className="bg-white rounded-3xl p-12 text-center text-neutral-500 flex items-center justify-center gap-2">
+                  <RefreshCw className="w-5 h-5 animate-spin text-neutral-950" />
                   Cargando estado de cuenta...
                 </div>
               ) : statementData ? (
                 <div className="space-y-6">
                   {/* Summary Header Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
                           Saldo Total Adeudado
                         </span>
                         <div className="text-2xl font-black text-rose-600 mt-1 font-mono">
@@ -572,9 +572,9 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       </div>
                     </div>
 
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
                           Mora por Atraso
                         </span>
                         <div className="text-2xl font-bold text-amber-600 mt-1 font-mono">
@@ -586,9 +586,9 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       </div>
                     </div>
 
-                    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex items-center justify-between">
                       <div>
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider">
                           Total Pagado Acumulado
                         </span>
                         <div className="text-2xl font-bold text-emerald-600 mt-1 font-mono">
@@ -602,17 +602,17 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                   </div>
 
                   {/* Charges Table */}
-                  <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
-                    <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+                  <div className="bg-white rounded-3xl border border-neutral-200 overflow-hidden shadow-xs">
+                    <div className="p-5 border-b border-neutral-100 flex items-center justify-between">
                       <div>
-                        <h3 className="font-bold text-slate-800 text-base">Historial de Cuotas y Recibos</h3>
-                        <p className="text-xs text-slate-500">
+                        <h3 className="font-bold text-neutral-800 text-base">Historial de Cuotas y Recibos</h3>
+                        <p className="text-xs text-neutral-500">
                           Detalle mensual de conceptos ordinarios, extraordinarios, impuestos aplicados y mora
                         </p>
                       </div>
                       <button
                         onClick={() => loadStatement(selectedStatementUnitId || myProperties[0]?.unitId)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-xl text-xs font-semibold transition"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
                         Actualizar
@@ -620,13 +620,13 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                     </div>
 
                     {statementData.charges.length === 0 ? (
-                      <div className="text-center py-10 text-slate-500 text-sm">
+                      <div className="text-center py-10 text-neutral-500 text-sm">
                         No hay cargos registrados aún para esta unidad.
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                          <thead className="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                          <thead className="bg-neutral-50 text-neutral-500 font-semibold border-b border-neutral-200">
                             <tr>
                               <th className="py-3 px-4">Período</th>
                               <th className="py-3 px-4">Concepto</th>
@@ -638,28 +638,28 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               <th className="py-3 px-4 text-center">Estado</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 font-medium">
+                          <tbody className="divide-y divide-neutral-100 font-medium">
                             {statementData.charges.map((item: any) => {
                               const c = item.charge;
                               const isPaid = c.status === "paid";
                               const isOverdue = c.status === "overdue";
                               return (
-                                <tr key={c.id} className="hover:bg-slate-50/50 transition">
-                                  <td className="py-3 px-4 font-mono font-bold text-slate-800">{c.period}</td>
-                                  <td className="py-3 px-4 text-slate-700 font-semibold">{item.feePlanName}</td>
-                                  <td className="py-3 px-4 font-mono text-slate-600">
+                                <tr key={c.id} className="hover:bg-neutral-50/50 transition">
+                                  <td className="py-3 px-4 font-mono font-bold text-neutral-800">{c.period}</td>
+                                  <td className="py-3 px-4 text-neutral-700 font-semibold">{item.feePlanName}</td>
+                                  <td className="py-3 px-4 font-mono text-neutral-600">
                                     {c.currency} {Number(c.amountBase).toFixed(2)}
                                   </td>
-                                  <td className="py-3 px-4 font-mono text-slate-600">
+                                  <td className="py-3 px-4 font-mono text-neutral-600">
                                     {c.currency} {Number(c.taxAmount).toFixed(2)}
                                   </td>
                                   <td className="py-3 px-4 font-mono text-amber-600 font-bold">
                                     {Number(c.moraAmount) > 0 ? `+${c.currency} ${Number(c.moraAmount).toFixed(2)}` : "-"}
                                   </td>
-                                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                                  <td className="py-3 px-4 font-mono font-bold text-neutral-900">
                                     {c.currency} {Number(c.totalAmount).toFixed(2)}
                                   </td>
-                                  <td className="py-3 px-4 text-slate-500 font-mono">{c.dueDate}</td>
+                                  <td className="py-3 px-4 text-neutral-500 font-mono">{c.dueDate}</td>
                                   <td className="py-3 px-4 text-center">
                                     <span
                                       className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
@@ -692,19 +692,19 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
       {activeTab === "payments" && (
         <div className="space-y-6">
           {myProperties.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center border border-slate-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
+            <div className="bg-white rounded-3xl p-10 text-center border border-neutral-200/80 space-y-4 max-w-xl mx-auto shadow-sm">
               <div className="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-100">
                 <AlertCircle className="w-8 h-8" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-lg font-bold text-slate-800">No tienes inmuebles vinculados</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="text-lg font-bold text-neutral-800">No tienes inmuebles vinculados</h3>
+                <p className="text-xs text-neutral-500">
                   Para reportar pagos o consultar recibos, primero debes vincular tu unidad residencial.
                 </p>
               </div>
               <button
                 onClick={() => setActiveTab("search_link")}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-md hover:bg-slate-800 transition cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-neutral-900 text-white text-xs font-bold shadow-md hover:bg-neutral-800 transition cursor-pointer"
               >
                 Buscar mi Residencia
               </button>
@@ -713,8 +713,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
             <div className="space-y-6">
               {/* Unit Selector if multiple */}
               {myProperties.length > 1 && (
-                <div className="bg-white p-4 rounded-2xl border border-slate-200 flex items-center gap-3">
-                  <span className="text-xs font-bold text-slate-600">Seleccionar Inmueble:</span>
+                <div className="bg-white p-4 rounded-2xl border border-neutral-200 flex items-center gap-3">
+                  <span className="text-xs font-bold text-neutral-600">Seleccionar Inmueble:</span>
                   <div className="flex flex-wrap gap-2">
                     {myProperties.map((p) => (
                       <button
@@ -727,7 +727,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                           selectedPaymentUnitId === p.unitId
                             ? "bg-emerald-600 text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                         }`}
                       >
                         Unidad {p.unitCode} ({p.condominiumName})
@@ -739,15 +739,15 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* FORM COLUMN: SELECCIÓN DE MESES & SUBIDA DE COMPROBANTE */}
-                <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-6">
+                <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 border border-neutral-200/80 shadow-sm space-y-6">
                   <div>
                     <div className="flex items-center gap-2 text-emerald-600">
                       <CreditCard className="w-5 h-5" />
-                      <h3 className="text-base font-black text-slate-900">
+                      <h3 className="text-base font-black text-neutral-900">
                         Reportar Pago de Condominio
                       </h3>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-neutral-500 mt-1">
                       Selecciona las cuotas a liquidar, adjunta tu comprobante y la referencia para conciliación inmediata.
                     </p>
                   </div>
@@ -756,7 +756,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                     {/* PASO 1: SELECCIÓN DE CUOTAS / MESES (RF-M07-002) */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <label className="font-extrabold text-slate-800 text-xs">
+                        <label className="font-extrabold text-neutral-800 text-xs">
                           1. Selecciona los meses o cuotas a pagar *
                         </label>
                         <span className="text-[11px] font-bold text-emerald-600">
@@ -765,7 +765,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       </div>
 
                       {statementLoading ? (
-                        <div className="p-4 text-center text-slate-400 bg-slate-50 rounded-2xl">
+                        <div className="p-4 text-center text-neutral-400 bg-neutral-50 rounded-2xl">
                           Consultando cuotas del inmueble...
                         </div>
                       ) : !statementData?.charges || statementData.charges.length === 0 ? (
@@ -786,8 +786,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                                   key={charge.id}
                                   className={`flex items-center justify-between p-3 rounded-2xl border transition cursor-pointer ${
                                     isSelected
-                                      ? "bg-emerald-50/80 border-emerald-400 text-slate-900 shadow-xs"
-                                      : "bg-slate-50/70 border-slate-200 text-slate-600 hover:bg-slate-100"
+                                      ? "bg-emerald-50/80 border-emerald-400 text-neutral-900 shadow-xs"
+                                      : "bg-neutral-50/70 border-neutral-200 text-neutral-600 hover:bg-neutral-100"
                                   }`}
                                 >
                                   <div className="flex items-center gap-3">
@@ -805,20 +805,20 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                                       className="rounded text-emerald-600 w-4 h-4 cursor-pointer"
                                     />
                                     <div>
-                                      <span className="font-black text-slate-900 text-xs block">
+                                      <span className="font-black text-neutral-900 text-xs block">
                                         Período {charge.period}
                                       </span>
-                                      <span className="text-[10px] text-slate-400 block">
+                                      <span className="text-[10px] text-neutral-400 block">
                                         Vence: {charge.dueDate} • Estado: {charge.status}
                                       </span>
                                     </div>
                                   </div>
 
                                   <div className="text-right">
-                                    <span className="font-extrabold text-slate-900 text-xs block">
+                                    <span className="font-extrabold text-neutral-900 text-xs block">
                                       USD ${pending.toFixed(2)}
                                     </span>
-                                    <span className="text-[10px] text-slate-400">
+                                    <span className="text-[10px] text-neutral-400">
                                       Total: ${parseFloat(charge.totalAmount).toFixed(2)}
                                     </span>
                                   </div>
@@ -829,8 +829,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       )}
 
                       {/* RF-M07-003: CÁLCULO AUTOMÁTICO DEL TOTAL */}
-                      <div className="flex items-center justify-between p-3.5 bg-slate-900 text-white rounded-2xl">
-                        <span className="text-xs font-bold text-slate-300">
+                      <div className="flex items-center justify-between p-3.5 bg-neutral-900 text-white rounded-2xl">
+                        <span className="text-xs font-bold text-neutral-300">
                           Total a Pagar Calculado:
                         </span>
                         <span className="text-base font-black text-emerald-400">
@@ -852,7 +852,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
                     {/* PASO 2: SELECCIÓN DE CUENTA / MEDIO DE PAGO */}
                     <div className="space-y-2">
-                      <label className="font-extrabold text-slate-800 text-xs block">
+                      <label className="font-extrabold text-neutral-800 text-xs block">
                         2. Cuenta receptora donde realizó el pago *
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -867,17 +867,17 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               className={`p-3 rounded-2xl border text-[11px] transition cursor-pointer ${
                                 isChosen
                                   ? "bg-emerald-50 border-emerald-400 shadow-sm"
-                                  : "bg-slate-50/70 border-slate-200 hover:bg-slate-100"
+                                  : "bg-neutral-50/70 border-neutral-200 hover:bg-neutral-100"
                               }`}
                             >
-                              <div className="flex items-center justify-between font-bold text-slate-900">
+                              <div className="flex items-center justify-between font-bold text-neutral-900">
                                 <span>{m.name}</span>
                                 {isChosen && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                               </div>
-                              <div className="text-[10px] text-slate-500 mt-1 space-y-0.5">
+                              <div className="text-[10px] text-neutral-500 mt-1 space-y-0.5">
                                 {m.details?.bankName && <p>{m.details.bankName}</p>}
                                 {m.details?.accountNumber && (
-                                  <p className="font-mono text-slate-700 font-bold">{m.details.accountNumber}</p>
+                                  <p className="font-mono text-neutral-700 font-bold">{m.details.accountNumber}</p>
                                 )}
                                 {m.details?.phone && <p>Tel: {m.details.phone}</p>}
                                 {m.details?.holderId && <p>CI/RIF: {m.details.holderId}</p>}
@@ -891,7 +891,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                     {/* PASO 3: DATOS DE REFERENCIA */}
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">
+                        <label className="block font-bold text-neutral-700 mb-1">
                           N° de Referencia Bancaria *
                         </label>
                         <input
@@ -905,12 +905,12 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               referenceNumber: e.target.value,
                             }))
                           }
-                          className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900 text-xs"
+                          className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-mono text-neutral-900 text-xs"
                         />
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">
+                        <label className="block font-bold text-neutral-700 mb-1">
                           Fecha de la Transferencia *
                         </label>
                         <input
@@ -923,14 +923,14 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               paymentDate: e.target.value,
                             }))
                           }
-                          className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800 text-xs"
+                          className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-medium text-neutral-800 text-xs"
                         />
                       </div>
                     </div>
 
                     {/* Teléfono origen */}
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">
+                      <label className="block font-bold text-neutral-700 mb-1">
                         Teléfono Emisor (en caso de Pago Móvil)
                       </label>
                       <input
@@ -943,18 +943,18 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                             phoneFrom: e.target.value,
                           }))
                         }
-                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 text-xs font-medium"
+                        className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-neutral-800 text-xs font-medium"
                       />
                     </div>
 
                     {/* PASO 4: COMPROBANTE SUBIDO (RF-M07-004) */}
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1">
+                      <label className="block font-bold text-neutral-700 mb-1">
                         Adjuntar Comprobante o Captura de Pantalla *
                       </label>
-                      <div className="p-4 border-2 border-dashed border-slate-300 hover:border-emerald-400 rounded-2xl bg-slate-50 text-center space-y-2 transition">
-                        <Upload className="w-6 h-6 text-slate-400 mx-auto" />
-                        <div className="text-[11px] text-slate-600">
+                      <div className="p-4 border-2 border-dashed border-neutral-300 hover:border-emerald-400 rounded-2xl bg-neutral-50 text-center space-y-2 transition">
+                        <Upload className="w-6 h-6 text-neutral-400 mx-auto" />
+                        <div className="text-[11px] text-neutral-600">
                           <label className="font-bold text-emerald-600 hover:underline cursor-pointer">
                             Haz clic para seleccionar comprobante
                             <input
@@ -965,7 +965,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               className="hidden"
                             />
                           </label>
-                          <p className="text-[10px] text-slate-400 mt-0.5">
+                          <p className="text-[10px] text-neutral-400 mt-0.5">
                             Formatos soportados: JPG, PNG, PDF (Máx 5MB)
                           </p>
                         </div>
@@ -1003,13 +1003,13 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                 </div>
 
                 {/* HISTORIAL COLUMN: MIS PAGOS REPORTADOS */}
-                <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-neutral-200/80 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                     <div>
-                      <h3 className="font-extrabold text-slate-900 text-sm">
+                      <h3 className="font-extrabold text-neutral-900 text-sm">
                         Mis Pagos Reportados
                       </h3>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-neutral-500">
                         Historial de transacciones y recibos oficiales
                       </p>
                     </div>
@@ -1020,7 +1020,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                             ?.condominiumId || myProperties[0]?.condominiumId;
                         loadPaymentsData(condoId);
                       }}
-                      className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition"
+                      className="p-1.5 text-neutral-400 hover:text-neutral-800 rounded-lg hover:bg-neutral-100 transition"
                       title="Actualizar pagos"
                     >
                       <RefreshCw className="w-4 h-4" />
@@ -1028,9 +1028,9 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                   </div>
 
                   {myPayments.length === 0 ? (
-                    <div className="py-12 text-center text-slate-400 space-y-2">
-                      <Receipt className="w-8 h-8 mx-auto text-slate-300" />
-                      <p className="font-bold text-slate-600 text-xs">Sin pagos registrados</p>
+                    <div className="py-12 text-center text-neutral-400 space-y-2">
+                      <Receipt className="w-8 h-8 mx-auto text-neutral-300" />
+                      <p className="font-bold text-neutral-600 text-xs">Sin pagos registrados</p>
                       <p className="text-[11px]">
                         Aquí aparecerán tus pagos reportados con su estatus de revisión y recibos descargables.
                       </p>
@@ -1046,10 +1046,10 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         return (
                           <div
                             key={p.id}
-                            className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2 hover:bg-slate-50 transition"
+                            className="p-4 rounded-2xl border border-neutral-200 bg-neutral-50/60 space-y-2 hover:bg-neutral-50 transition"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="font-black text-slate-900 text-sm">
+                              <span className="font-black text-neutral-900 text-sm">
                                 ${parseFloat(p.amount).toFixed(2)} {p.currency}
                               </span>
 
@@ -1079,27 +1079,27 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                               )}
                             </div>
 
-                            <div className="text-[11px] text-slate-600 space-y-0.5">
+                            <div className="text-[11px] text-neutral-600 space-y-0.5">
                               <p className="font-medium">
                                 Unidad {p.unitCode} • Fecha: {p.paymentDate}
                               </p>
-                              <p className="font-mono text-slate-500">
+                              <p className="font-mono text-neutral-500">
                                 Ref: {p.referenceNumber || "S/R"}
                               </p>
                               {p.reviewNotes && (
-                                <p className="text-[10px] text-slate-400 italic">
+                                <p className="text-[10px] text-neutral-400 italic">
                                   Nota: {p.reviewNotes}
                                 </p>
                               )}
                             </div>
 
-                            <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
-                              <span className="text-[10px] text-slate-400">
+                            <div className="pt-2 border-t border-neutral-200/80 flex items-center justify-between">
+                              <span className="text-[10px] text-neutral-400">
                                 {p.origin === "resident" ? "Reportado por ti" : "Asistido"}
                               </span>
                               <button
                                 onClick={() => handleViewOfficialReceipt(p.id)}
-                                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition cursor-pointer"
+                                className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-bold transition cursor-pointer"
                               >
                                 <Receipt className="w-3.5 h-3.5 text-emerald-400" />
                                 <span>Ver Recibo Oficial</span>
@@ -1127,12 +1127,12 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
       {/* TAB 2: SEARCH AND LINK RESIDENCE */}
       {activeTab === "search_link" && (
-        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-slate-200/80 space-y-6 max-w-3xl mx-auto">
+        <div className="bg-white rounded-3xl p-6 sm:p-8 shadow-xs border border-neutral-200/80 space-y-6 max-w-3xl mx-auto">
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-slate-800">
+            <h2 className="text-lg font-bold text-neutral-800">
               Asistente de Vinculación con tu Inmueble
             </h2>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-xs text-neutral-500 leading-relaxed">
               Busca tu residencia o condominio por su nombre oficial o dirección física. Luego,
               introduce la nomenclatura de tu casa o apartamento para remitir la solicitud a tu administración.
             </p>
@@ -1140,20 +1140,20 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
           {/* Search Box */}
           <div className="space-y-2">
-            <label className="text-xs font-bold text-slate-700">
+            <label className="text-xs font-bold text-neutral-700">
               1. Buscar Condominio o Residencia
             </label>
             <div className="relative">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" />
               <input
                 type="text"
                 placeholder="Escribe el nombre del edificio o dirección (ej: Ávila, Altamira, Los Palos Grandes)..."
                 value={searchQuery}
                 onChange={(e) => handleSearchCondominiums(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 transition"
+                className="w-full pl-10 pr-4 py-3 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950 transition"
               />
               {searching && (
-                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 flex items-center gap-1">
+                <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400 flex items-center gap-1">
                   <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                   <span>Buscando...</span>
                 </div>
@@ -1164,8 +1164,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           {/* Results list */}
           {searchResults.length > 0 && (
             <div className="space-y-2 animate-in fade-in">
-              <div className="text-xs font-semibold text-slate-500">Coincidencias encontradas:</div>
-              <div className="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto">
+              <div className="text-xs font-semibold text-neutral-500">Coincidencias encontradas:</div>
+              <div className="divide-y divide-neutral-100 border border-neutral-200 rounded-2xl overflow-hidden max-h-60 overflow-y-auto">
                 {searchResults.map((condo) => (
                   <div
                     key={condo.id}
@@ -1173,18 +1173,18 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                     className={`p-4 flex items-center justify-between gap-4 cursor-pointer transition ${
                       selectedCondo?.id === condo.id
                         ? "bg-sky-50 border-l-4 border-l-sky-500"
-                        : "hover:bg-slate-50"
+                        : "hover:bg-neutral-50"
                     }`}
                   >
                     <div className="space-y-0.5">
-                      <div className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                      <div className="font-bold text-neutral-800 text-sm flex items-center gap-2">
                         <span>{condo.name}</span>
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-semibold">
+                        <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-600 font-semibold">
                           {condo.code}
                         </span>
                       </div>
-                      <div className="text-xs text-slate-500 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                      <div className="text-xs text-neutral-500 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
                         <span>{condo.address || "Dirección registrada"}</span>
                       </div>
                     </div>
@@ -1193,7 +1193,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                         selectedCondo?.id === condo.id
                           ? "bg-sky-600 text-white shadow-xs"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          : "bg-neutral-100 text-neutral-700 hover:bg-neutral-200"
                       }`}
                     >
                       {selectedCondo?.id === condo.id ? "Seleccionado ✓" : "Seleccionar"}
@@ -1208,24 +1208,24 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
           {selectedCondo && (
             <form
               onSubmit={handleSubmitLink}
-              className="p-5 rounded-2xl bg-slate-50 border border-sky-100 space-y-4 animate-in fade-in"
+              className="p-5 rounded-2xl bg-neutral-50 border border-sky-100 space-y-4 animate-in fade-in"
             >
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
                 <div>
-                  <div className="text-xs text-slate-500">Condominio Seleccionado:</div>
-                  <div className="text-sm font-bold text-slate-800">{selectedCondo.name}</div>
+                  <div className="text-xs text-neutral-500">Condominio Seleccionado:</div>
+                  <div className="text-sm font-bold text-neutral-800">{selectedCondo.name}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedCondo(null)}
-                  className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                  className="text-xs text-neutral-400 hover:text-neutral-600 cursor-pointer"
                 >
                   Cambiar
                 </button>
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-bold text-slate-700">
+                <label className="text-xs font-bold text-neutral-700">
                   2. Código o Nomenclatura de tu Inmueble *
                 </label>
                 <input
@@ -1234,9 +1234,9 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                   placeholder="Ej: 1-A, 1-B, 3-C, PH-1, Casa 24..."
                   value={unitCodeToLink}
                   onChange={(e) => setUnitCodeToLink(e.target.value)}
-                  className="w-full px-4 py-2.5 bg-white border border-slate-200 rounded-xl text-base font-bold font-mono tracking-wider uppercase text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  className="w-full px-4 py-2.5 bg-white border border-neutral-200 rounded-xl text-base font-bold font-mono tracking-wider uppercase text-neutral-800 focus:outline-none focus:ring-2 focus:ring-neutral-950/20 focus:border-neutral-950"
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-neutral-400">
                   Ingresa exactamente el código con el cual tu apartamento o casa está registrada en el condominio.
                 </p>
               </div>
@@ -1244,7 +1244,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
               <button
                 type="submit"
                 disabled={actionLoading}
-                className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold text-sm shadow-md shadow-sky-500/20 transition cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-sm shadow-md shadow-sky-500/20 transition cursor-pointer flex items-center justify-center gap-2"
               >
                 {actionLoading ? (
                   <>
@@ -1265,27 +1265,27 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
       {/* TAB 3: RESIDENT'S OWN REQUESTS */}
       {activeTab === "requests" && (
-        <div className="bg-white rounded-3xl shadow-xs border border-slate-200/80 overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-3xl shadow-xs border border-neutral-200/80 overflow-hidden">
+          <div className="p-6 border-b border-neutral-100 flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-slate-800">
+              <h3 className="text-base font-bold text-neutral-800">
                 Historial de Solicitudes Enviadas
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-neutral-500">
                 Consulta el estado de aprobación por parte del comité o administrador del condominio.
               </p>
             </div>
             <button
               onClick={loadPortalData}
-              className="p-2 rounded-xl text-slate-400 hover:bg-slate-100 transition cursor-pointer"
+              className="p-2 rounded-xl text-neutral-400 hover:bg-neutral-100 transition cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm text-slate-600">
-              <thead className="bg-slate-50/80 text-slate-500 font-semibold border-b border-slate-200">
+            <table className="w-full text-left text-xs sm:text-sm text-neutral-600">
+              <thead className="bg-neutral-50/80 text-neutral-500 font-semibold border-b border-neutral-200">
                 <tr>
                   <th className="px-6 py-3.5">Residencia</th>
                   <th className="px-6 py-3.5">Unidad Solicitada</th>
@@ -1294,25 +1294,25 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                   <th className="px-6 py-3.5 text-right">Detalles</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-neutral-100">
                 {myRequests.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-10 text-center text-slate-400">
+                    <td colSpan={5} className="px-6 py-10 text-center text-neutral-400">
                       No has realizado ninguna solicitud de vinculación todavía.
                     </td>
                   </tr>
                 ) : (
                   myRequests.map((req) => (
-                    <tr key={req.id} className="hover:bg-slate-50/60 transition">
-                      <td className="px-6 py-4 font-semibold text-slate-800">
+                    <tr key={req.id} className="hover:bg-neutral-50/60 transition">
+                      <td className="px-6 py-4 font-semibold text-neutral-800">
                         {req.condominium?.name || "Condominio"}
                       </td>
                       <td className="px-6 py-4">
-                        <span className="font-mono font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                        <span className="font-mono font-bold text-neutral-950 bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-300">
                           {req.unitCode}
                         </span>
                       </td>
-                      <td className="px-6 py-4 text-xs text-slate-500">
+                      <td className="px-6 py-4 text-xs text-neutral-500">
                         {new Date(req.requestedAt).toLocaleDateString()}
                       </td>
                       <td className="px-6 py-4">
@@ -1335,7 +1335,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-right text-xs text-slate-500">
+                      <td className="px-6 py-4 text-right text-xs text-neutral-500">
                         {req.rejectionReason ? (
                           <span className="text-rose-600 font-medium">
                             Motivo: {req.rejectionReason}
@@ -1343,7 +1343,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         ) : req.status === "approved" ? (
                           <span className="text-emerald-600 font-medium">Vinculación activa</span>
                         ) : (
-                          <span className="text-slate-400">Pendiente por junta</span>
+                          <span className="text-neutral-400">Pendiente por junta</span>
                         )}
                       </td>
                     </tr>

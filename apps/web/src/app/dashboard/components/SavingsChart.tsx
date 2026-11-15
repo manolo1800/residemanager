@@ -16,46 +16,50 @@ interface SavingsChartProps {
 }
 
 const SAVINGS_TREND = [
-  { step: "Ene", amount: 2100 },
-  { step: "Mar", amount: 3200 },
-  { step: "May", amount: 3900 },
-  { step: "Jul", amount: 4800 },
-  { step: "Sep", amount: 5900 },
-  { step: "Oct", amount: 6800 },
+  { step: "Ene", amount: 0 },
+  { step: "Mar", amount: 0 },
+  { step: "May", amount: 0 },
+  { step: "Jul", amount: 0 },
+  { step: "Sep", amount: 0 },
+  { step: "Oct", amount: 0 },
 ];
 
 export function SavingsChart({
   currencySymbol = "$",
-  savedAmount = 6800,
-  goalAmount = 10000,
+  savedAmount = 0,
+  goalAmount = 0,
   onManageGoals,
 }: SavingsChartProps) {
-  const goalFormatted = goalAmount >= 1000 ? `${goalAmount / 1000}k` : goalAmount;
+  const goalFormatted =
+    goalAmount >= 1000 ? `${goalAmount / 1000}k` : goalAmount.toLocaleString();
+  const trendData = SAVINGS_TREND.map((item, idx) =>
+    idx === SAVINGS_TREND.length - 1 ? { ...item, amount: savedAmount } : item
+  );
 
   return (
-    <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 flex flex-col justify-between h-full">
+    <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-semibold text-slate-700">
+        <h3 className="text-[15px] font-semibold text-neutral-950">
           Progreso Fondo de Emergencia / Metas
         </h3>
         <button
           onClick={onManageGoals}
-          className="text-xs text-slate-500 hover:text-sky-600 transition font-medium"
+          className="text-xs text-neutral-500 hover:text-neutral-950 transition font-medium cursor-pointer"
         >
           Gestionar Metas
         </button>
       </div>
 
       <div className="mb-2">
-        <div className="text-2xl font-bold text-slate-900">
+        <div className="text-2xl font-semibold tracking-tight text-neutral-950">
           {currencySymbol}
           {savedAmount.toLocaleString()}{" "}
-          <span className="text-sm text-slate-400 font-normal">
+          <span className="text-sm text-neutral-400 font-normal">
             / {currencySymbol}
             {goalFormatted}
           </span>
         </div>
-        <p className="text-xs text-slate-500 mt-0.5">
+        <p className="text-xs text-neutral-500 mt-0.5">
           Fondo de reserva y contingencia acumulado
         </p>
       </div>
@@ -63,13 +67,13 @@ export function SavingsChart({
       <div className="w-full h-20 mt-2">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
-            data={SAVINGS_TREND}
+            data={trendData}
             margin={{ top: 5, right: 5, left: 5, bottom: 0 }}
           >
             <defs>
               <linearGradient id="savingsGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#10b981" stopOpacity={0.25} />
-                <stop offset="95%" stopColor="#10b981" stopOpacity={0.0} />
+                <stop offset="5%" stopColor="#111111" stopOpacity={0.12} />
+                <stop offset="95%" stopColor="#111111" stopOpacity={0.0} />
               </linearGradient>
             </defs>
             <Tooltip
@@ -77,7 +81,7 @@ export function SavingsChart({
                 if (active && payload && payload.length) {
                   const val = payload[0].value;
                   return (
-                    <div className="bg-slate-900 text-white text-[11px] px-2.5 py-1 rounded-lg shadow-lg font-semibold">
+                    <div className="bg-neutral-950 text-white text-[11px] px-2.5 py-1 rounded-md shadow-lg font-medium">
                       {currencySymbol}
                       {val?.toLocaleString()}
                     </div>
@@ -89,16 +93,16 @@ export function SavingsChart({
             <Area
               type="monotone"
               dataKey="amount"
-              stroke="#1e293b"
-              strokeWidth={2.5}
+              stroke="#111111"
+              strokeWidth={2}
               fillOpacity={1}
               fill="url(#savingsGrad)"
-              dot={{ r: 3, fill: "#1e293b", strokeWidth: 0 }}
-              activeDot={{ r: 5, fill: "#10b981", stroke: "#1e293b", strokeWidth: 2 }}
+              dot={{ r: 3, fill: "#111111", strokeWidth: 0 }}
+              activeDot={{ r: 4, fill: "#ffffff", stroke: "#111111", strokeWidth: 2 }}
             />
           </AreaChart>
         </ResponsiveContainer>
       </div>
-    </div>
+    </article>
   );
 }

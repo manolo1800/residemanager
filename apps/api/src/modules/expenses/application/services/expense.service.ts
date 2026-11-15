@@ -225,13 +225,68 @@ export class ExpenseService {
     });
   }
 
+  async deleteBudget(id: string) {
+    const ctx = RequestContextStore.getOrThrow();
+    const existing = await this.budgetRepo.findById(id, ctx.tenantId);
+    if (!existing) throw new NotFoundException("Presupuesto no encontrado");
+
+    return this.budgetRepo.softDelete(id, ctx.tenantId);
+  }
+
+  async copyBudgetsFromPeriod(condominiumId: string, fromPeriod: string, toPeriod: string) {
+    const ctx = RequestContextStore.getOrThrow();
+    const sourceBudgets = await this.budgetRepo.listByCondominium(condominiumId, ctx.tenantId, fromPeriod);
+    if (!sourceBudgets || sourceBudgets.length === 0) {
+      throw new BadRequestException(`No hay presupuestos registrados en el período ${fromPeriod} para copiar`);
+    }
+
+    const copied = [];
+    for (const b of sourceBudgets) {
+      const existing = await this.budgetRepo.findByPeriodAndCategory(
+        condominiumId,
+        b.categoryId,
+        toPeriod,
+        ctx.tenantId
+      );
+      if (!existing) {
+        const created = await this.budgetRepo.create({
+          tenantId: ctx.tenantId,
+          condominiumId,
+          categoryId: b.categoryId,
+          period: toPeriod,
+          amount: String(b.amount),
+          currency: b.currency || "USD",
+          alertThresholdPct: String(b.alertThresholdPct || "80.00"),
+          notes: b.notes ? `Copiado de ${fromPeriod}: ${b.notes}` : `Copiado de ${fromPeriod}`,
+        });
+        copied.push(created);
+      }
+    }
+    return {
+      copiedCount: copied.length,
+      items: copied,
+    };
+  }
+
+  private getPeriodDateRange(periodStr: string): { fromDate: string; toDate: string } {
+    const parts = (periodStr || "").split("-");
+    const year = parseInt(parts[0], 10) || new Date().getFullYear();
+    const month = parseInt(parts[1], 10) || (new Date().getMonth() + 1);
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const padMonth = String(month).padStart(2, "0");
+    const padLastDay = String(lastDay).padStart(2, "0");
+    return {
+      fromDate: `${year}-${padMonth}-01`,
+      toDate: `${year}-${padMonth}-${padLastDay}`,
+    };
+  }
+
   async getBudgetsSummary(condominiumId: string, period: string) {
     const ctx = RequestContextStore.getOrThrow();
     const budgetsList = await this.budgetRepo.listByCondominium(condominiumId, ctx.tenantId, period);
 
-    // Get date range for period (e.g. 2026-10 -> 2026-10-01 to 2026-10-31)
-    const fromDate = `${period}-01`;
-    const toDate = `${period}-31`;
+    // Get date range for period safely without calendar overflow (e.g. 2026-11-30, 2026-02-28)
+    const { fromDate, toDate } = this.getPeriodDateRange(period);
 
     const expensesList = await this.expenseRepo.list(condominiumId, ctx.tenantId, {
       fromDate,
@@ -260,12 +315,15 @@ export class ExpenseService {
         alertStatus = "warning";
       }
 
+      const roundedPct = Math.round(spentPercentage * 10) / 10;
+
       return {
         ...b,
         budgetAmount,
         spentAmount,
         remainingAmount,
-        spentPercentage: Math.round(spentPercentage * 10) / 10,
+        percentage: roundedPct,
+        spentPercentage: roundedPct,
         alertThresholdPct: thresholdPct,
         alertStatus,
         isThresholdExceeded: spentPercentage >= thresholdPct,
@@ -475,8 +533,7 @@ export class ExpenseService {
   async getCashFlowSummary(condominiumId: string, period?: string) {
     const ctx = RequestContextStore.getOrThrow();
     const currentPeriod = period || new Date().toISOString().slice(0, 7); // 'YYYY-MM'
-    const fromDate = `${currentPeriod}-01`;
-    const toDate = `${currentPeriod}-31`;
+    const { fromDate, toDate } = this.getPeriodDateRange(currentPeriod);
 
     // 1. Total Egresos (Gastos pagados)
     const paidExpenses = await this.expenseRepo.list(condominiumId, ctx.tenantId, {

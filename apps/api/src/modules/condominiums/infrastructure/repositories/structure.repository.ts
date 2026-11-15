@@ -5,9 +5,34 @@ import { eq, and, isNull, sql } from "drizzle-orm";
 
 @Injectable()
 export class StructureRepository {
+  private ensuredSchemas = new Set<string>();
+
   constructor(private readonly dbService: DatabaseService) {}
 
+  private async ensureStructureAndUnitColumns() {
+    try {
+      await this.dbService.db.execute(
+        sql`ALTER TABLE "condo_structures" ADD COLUMN IF NOT EXISTS "housing_count" integer DEFAULT 1 NOT NULL`
+      );
+      await this.dbService.db.execute(
+        sql`ALTER TABLE "condo_structures" ADD COLUMN IF NOT EXISTS "numbering_type" varchar(50)`
+      );
+      await this.dbService.db.execute(
+        sql`ALTER TABLE "condo_structures" ADD COLUMN IF NOT EXISTS "has_private_parking" boolean DEFAULT false NOT NULL`
+      );
+      await this.dbService.db.execute(
+        sql`ALTER TABLE "condo_structures" ADD COLUMN IF NOT EXISTS "parking_spots_per_owner" integer DEFAULT 0 NOT NULL`
+      );
+      await this.dbService.db.execute(
+        sql`ALTER TABLE "units" ALTER COLUMN "code" DROP NOT NULL`
+      );
+    } catch {
+      // Ignore if table does not exist in current search_path
+    }
+  }
+
   async findByCondo(condominiumId: string, tenantId: string) {
+    await this.ensureStructureAndUnitColumns();
     const list = await this.dbService.db
       .select({
         id: condoStructures.id,
@@ -16,6 +41,10 @@ export class StructureRepository {
         name: condoStructures.name,
         kind: condoStructures.kind,
         floors: condoStructures.floors,
+        housingCount: condoStructures.housingCount,
+        numberingType: condoStructures.numberingType,
+        hasPrivateParking: condoStructures.hasPrivateParking,
+        parkingSpotsPerOwner: condoStructures.parkingSpotsPerOwner,
         position: condoStructures.position,
         createdAt: condoStructures.createdAt,
         updatedAt: condoStructures.updatedAt,
@@ -40,6 +69,7 @@ export class StructureRepository {
   }
 
   async findById(id: string, condominiumId: string, tenantId: string) {
+    await this.ensureStructureAndUnitColumns();
     const results = await this.dbService.db
       .select()
       .from(condoStructures)
@@ -55,6 +85,7 @@ export class StructureRepository {
   }
 
   async findByName(name: string, condominiumId: string, tenantId: string) {
+    await this.ensureStructureAndUnitColumns();
     const results = await this.dbService.db
       .select()
       .from(condoStructures)
@@ -83,6 +114,7 @@ export class StructureRepository {
   }
 
   async create(data: typeof condoStructures.$inferInsert) {
+    await this.ensureStructureAndUnitColumns();
     const [inserted] = await this.dbService.db
       .insert(condoStructures)
       .values(data)
@@ -96,6 +128,7 @@ export class StructureRepository {
     tenantId: string,
     data: Partial<typeof condoStructures.$inferInsert>
   ) {
+    await this.ensureStructureAndUnitColumns();
     const [updated] = await this.dbService.db
       .update(condoStructures)
       .set({ ...data, updatedAt: new Date() })

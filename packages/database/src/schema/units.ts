@@ -14,7 +14,7 @@ export const units = pgTable(
       .notNull()
       .references(() => condominiums.id),
     structureId: uuid("structure_id").references(() => condoStructures.id),
-    code: varchar("code", { length: 50 }).notNull(),
+    code: varchar("code", { length: 50 }),
     floor: integer("floor"),
     type: varchar("type", { length: 20 }).notNull(), // 'apartment' | 'house'
     areaM2: numeric("area_m2", { precision: 10, scale: 2 }),

@@ -1,9 +1,10 @@
 import { pgTable, uuid, text, boolean, timestamp, unique, primaryKey, index } from "drizzle-orm/pg-core";
+import { authSchema } from "./auth";
 import { tenants } from "./tenants";
 import { users } from "./users";
 import { condominiums } from "./condominiums";
 
-export const roles = pgTable(
+export const roles = authSchema.table(
   "roles",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -22,7 +23,7 @@ export const roles = pgTable(
   ]
 );
 
-export const permissions = pgTable(
+export const permissions = authSchema.table(
   "permissions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -35,7 +36,7 @@ export const permissions = pgTable(
   ]
 );
 
-export const rolePermissions = pgTable(
+export const rolePermissions = authSchema.table(
   "role_permissions",
   {
     roleId: uuid("role_id")
@@ -50,7 +51,7 @@ export const rolePermissions = pgTable(
   ]
 );
 
-export const userTenantRoles = pgTable(
+export const userTenantRoles = authSchema.table(
   "user_tenant_roles",
   {
     id: uuid("id").primaryKey().defaultRandom(),

@@ -3,6 +3,8 @@ import { AsyncLocalStorage } from "async_hooks";
 export interface RequestContext {
   userId: string;
   tenantId: string;
+  subdominio?: string;
+  schemaName?: string;
   activeCondominiumId: string | null;
   roles: string[];
   permissions: Set<string>;

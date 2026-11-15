@@ -15,14 +15,17 @@ import { Public } from "../../../../common/decorators/public.decorator";
 import { RequestContext } from "../../../../common/context/request-context";
 import {
   checkEmailRequestSchema,
+  forgotPasswordRequestSchema,
   LoginRequest,
   loginRequestSchema,
   RefreshTokenRequest,
   refreshTokenRequestSchema,
   registerCondominiumRequestSchema,
   registerResidentRequestSchema,
+  resetPasswordRequestSchema,
   SwitchCondominiumRequest,
   switchCondominiumRequestSchema,
+  verifyResetCodeRequestSchema,
 } from "@sgc/contracts";
 import { FastifyRequest } from "fastify";
 
@@ -128,5 +131,77 @@ export class AuthController {
     const parsed = switchCondominiumRequestSchema.parse(body);
     const user = (req as any).user as RequestContext;
     return this.authService.switchCondominium(user.userId, parsed.condominiumId);
+  }
+
+  @Public()
+  @Post("forgot-password")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Send an 8-character password recovery code via Resend email (valid for 15 minutes)",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Recovery code sent and expiration timestamp returned",
+  })
+  async forgotPassword(@Body() body: any, @Req() req: FastifyRequest) {
+    const parsed = forgotPasswordRequestSchema.parse(body);
+    return this.authService.forgotPassword(
+      parsed,
+      req.ip,
+      req.headers["user-agent"]
+    );
+  }
+
+  @Public()
+  @Post("resend-reset-code")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Resend a new 8-character password recovery code via Resend email (valid for 15 minutes)",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "New recovery code sent and expiration timestamp reset",
+  })
+  async resendResetCode(@Body() body: any, @Req() req: FastifyRequest) {
+    const parsed = forgotPasswordRequestSchema.parse(body);
+    return this.authService.forgotPassword(
+      parsed,
+      req.ip,
+      req.headers["user-agent"]
+    );
+  }
+
+  @Public()
+  @Post("verify-reset-code")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Verify that an 8-character password recovery code is valid and not expired",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Code validity and remaining seconds",
+  })
+  async verifyResetCode(@Body() body: any) {
+    const parsed = verifyResetCodeRequestSchema.parse(body);
+    return this.authService.verifyResetCode(parsed);
+  }
+
+  @Public()
+  @Post("reset-password")
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      "Reset user password using the 8-character recovery code within its 15-minute validity window",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Password updated and active sessions revoked",
+  })
+  async resetPassword(@Body() body: any, @Req() req: FastifyRequest) {
+    const parsed = resetPasswordRequestSchema.parse(body);
+    return this.authService.resetPassword(parsed, req.ip);
   }
 }

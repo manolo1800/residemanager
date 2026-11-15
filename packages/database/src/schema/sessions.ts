@@ -1,9 +1,9 @@
-import { pgTable, uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import { uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import { authSchema } from "./auth";
 import { users } from "./users";
 import { tenants } from "./tenants";
-import { condominiums } from "./condominiums";
 
-export const sessions = pgTable(
+export const sessions = authSchema.table(
   "sessions",
   {
     id: uuid("id").primaryKey().defaultRandom(),
@@ -13,7 +13,7 @@ export const sessions = pgTable(
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => tenants.id),
-    activeCondominiumId: uuid("active_condominium_id").references(() => condominiums.id),
+    activeCondominiumId: uuid("active_condominium_id"),
     refreshTokenHash: text("refresh_token_hash").notNull(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ip: text("ip"),

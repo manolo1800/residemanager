@@ -57,6 +57,34 @@
       "when": 1792047532136,
       "tag": "0007_fresh_iron_fist",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792085591379,
+      "tag": "0008_hesitant_lethal_legion",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792091432392,
+      "tag": "0009_grey_ma_gnuci",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792113838688,
+      "tag": "0010_first_prowler",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1793420000000,
+      "tag": "0011_structures_and_units_autogen",
+      "breakpoints": true
     }
   ]
 }

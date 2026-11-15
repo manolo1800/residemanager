@@ -26,5 +26,42 @@
     "success": "Operation completed successfully.",
     "error": "An unexpected error occurred.",
     "notFound": "Item not found."
+  },
+  "reports": {
+    "title": "Reports and Finances",
+    "unitStatement": "Unit Statement",
+    "morosity": "Morosity & Arrears",
+    "incomeExpenses": "Income vs Expenses",
+    "budget": "Budget vs Actual",
+    "reconciliation": "Reconciliation & Discrepancies",
+    "supplierPayables": "Accounts Payable",
+    "pendingData": "Pending Data Payments",
+    "exportExcel": "Export Excel",
+    "exportPdf": "Export PDF",
+    "exportCsv": "Export CSV",
+    "totalDebtors": "Total Debtors",
+    "totalDebt": "Total Debt",
+    "netBalance": "Net Balance",
+    "aging": "Debt Aging"
+  },
+  "passwordRecovery": {
+    "title": "Password Recovery",
+    "forgotLink": "Forgot your password?",
+    "sendCode": "Send 8-Character Code",
+    "resendCode": "Resend code",
+    "codeLabel": "Verification Code (8 characters)",
+    "remainingTime": "Remaining validity time",
+    "validityInfo": "Total token validity: 15 minutes",
+    "expired": "The code has expired",
+    "newPassword": "New Password",
+    "confirmPassword": "Confirm New Password",
+    "resetButton": "Reset Password"
+  },
+  "currencyExchange": {
+    "syncRate": "Sync USD/VES (API)",
+    "syncSuccess": "USD/VES exchange rate synced successfully from provider",
+    "syncError": "Failed to sync exchange rate from API",
+    "liveRate": "Live Rate",
+    "sourceApi": "USD/VES API"
   }
 }

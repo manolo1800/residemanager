@@ -480,18 +480,18 @@ export function PaymentsManagementView({
   return (
     <div className="space-y-6 animate-in fade-in">
       {/* ================= HEADER & KPI HERO ================= */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/10 backdrop-blur-md p-6 rounded-3xl border border-white/20 text-white shadow-xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0A0A0A] p-6 sm:p-8 rounded-3xl border border-neutral-800 text-white shadow-xl relative overflow-hidden">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/30 border border-emerald-400/40 flex items-center justify-center text-emerald-300">
-              <CreditCard className="w-5 h-5" />
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-white">
+              <CreditCard className="w-5 h-5 text-neutral-300" />
             </div>
             <div>
-              <h2 className="text-2xl font-black tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
                 Gestión de Pagos y Recibos
               </h2>
-              <p className="text-xs text-white/80">
-                Fase 5 • Conciliación offline, pagos asistidos por admin, aprobación y recibos oficiales.
+              <p className="text-xs sm:text-sm text-neutral-400 max-w-2xl mt-0.5">
+                Conciliación offline, pagos asistidos por administración, aprobación de comprobantes y recibos oficiales.
               </p>
             </div>
           </div>
@@ -500,15 +500,15 @@ export function PaymentsManagementView({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             onClick={() => setShowMethodsModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 transition cursor-pointer shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-neutral-200 text-xs font-semibold border border-neutral-700 transition cursor-pointer shadow-sm"
           >
-            <SlidersHorizontal className="w-4 h-4 text-sky-300" />
+            <SlidersHorizontal className="w-4 h-4 text-neutral-300" />
             <span>Medios de Pago ({paymentMethods.length})</span>
           </button>
 
           <button
             onClick={() => setShowAssistedPaymentModal(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black shadow-lg shadow-emerald-500/25 transition cursor-pointer"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-100 text-neutral-950 text-xs font-bold transition cursor-pointer shadow-sm"
           >
             <Plus className="w-4 h-4" />
             <span>+ Registrar Pago Asistido</span>
@@ -519,15 +519,15 @@ export function PaymentsManagementView({
       {/* ================= METRIC KPI CARDS ================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Recaudado Total */}
-        <div className="bg-white/80 backdrop-blur-md p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-slate-500">
+        <div className="bg-white/80 backdrop-blur-md p-5 rounded-3xl border border-neutral-200/80 shadow-sm space-y-2">
+          <div className="flex items-center justify-between text-neutral-500">
             <span className="text-xs font-bold uppercase tracking-wider">Recaudación Confirmada</span>
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
-          <div className="text-2xl font-black text-slate-900">
+          <div className="text-2xl font-black text-neutral-900">
             ${totalApprovedAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <p className="text-[11px] text-slate-400 font-medium">
+          <p className="text-[11px] text-neutral-400 font-medium">
             {approvedCount + pendingDataCount} pagos procesados
           </p>
         </div>
@@ -535,11 +535,10 @@ export function PaymentsManagementView({
         {/* Pendientes de Aprobación */}
         <div
           onClick={() => setActiveTab("pending")}
-          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${
-            activeTab === "pending"
+          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${activeTab === "pending"
               ? "bg-amber-500/20 border-amber-400"
-              : "bg-white/80 border-slate-200/80 hover:bg-amber-50/50"
-          }`}
+              : "bg-white/80 border-neutral-200/80 hover:bg-amber-50/50"
+            }`}
         >
           <div className="flex items-center justify-between text-amber-700">
             <span className="text-xs font-bold uppercase tracking-wider">Por Aprobar</span>
@@ -548,7 +547,7 @@ export function PaymentsManagementView({
           <div className="text-2xl font-black text-amber-600">
             {pendingApprovalCount}
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-[11px] text-neutral-500 font-medium">
             Comprobantes subidos por residentes
           </p>
         </div>
@@ -556,11 +555,10 @@ export function PaymentsManagementView({
         {/* Pendientes de Datos (RF-M07-013) */}
         <div
           onClick={() => setActiveTab("pending_data")}
-          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${
-            activeTab === "pending_data"
+          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${activeTab === "pending_data"
               ? "bg-rose-500/20 border-rose-400"
-              : "bg-white/80 border-slate-200/80 hover:bg-rose-50/50"
-          }`}
+              : "bg-white/80 border-neutral-200/80 hover:bg-rose-50/50"
+            }`}
         >
           <div className="flex items-center justify-between text-rose-700">
             <span className="text-xs font-bold uppercase tracking-wider">Pendientes de Datos</span>
@@ -569,7 +567,7 @@ export function PaymentsManagementView({
           <div className="text-2xl font-black text-rose-600">
             {pendingDataCount}
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-[11px] text-neutral-500 font-medium">
             Falta comprobante o referencia bancaria
           </p>
         </div>
@@ -577,11 +575,10 @@ export function PaymentsManagementView({
         {/* Aprobados Definitivos */}
         <div
           onClick={() => setActiveTab("approved")}
-          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${
-            activeTab === "approved"
+          className={`p-5 rounded-3xl border transition cursor-pointer shadow-sm space-y-2 ${activeTab === "approved"
               ? "bg-emerald-500/20 border-emerald-400"
-              : "bg-white/80 border-slate-200/80 hover:bg-emerald-50/50"
-          }`}
+              : "bg-white/80 border-neutral-200/80 hover:bg-emerald-50/50"
+            }`}
         >
           <div className="flex items-center justify-between text-emerald-700">
             <span className="text-xs font-bold uppercase tracking-wider">Aprobados Definitivos</span>
@@ -590,34 +587,32 @@ export function PaymentsManagementView({
           <div className="text-2xl font-black text-emerald-600">
             {approvedCount}
           </div>
-          <p className="text-[11px] text-slate-500 font-medium">
+          <p className="text-[11px] text-neutral-500 font-medium">
             Con recibo oficial y cargos saldados
           </p>
         </div>
       </div>
 
       {/* ================= CONTROLS & FILTER TABS ================= */}
-      <div className="bg-white/90 backdrop-blur-md p-4 rounded-3xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="bg-white/90 backdrop-blur-md p-4 rounded-3xl border border-neutral-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         {/* Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100/80 rounded-2xl text-xs font-bold">
+        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-neutral-100/80 rounded-2xl text-xs font-bold">
           <button
             onClick={() => setActiveTab("all")}
-            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
-              activeTab === "all"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === "all"
+                ? "bg-white text-neutral-900 shadow-sm"
+                : "text-neutral-600 hover:text-neutral-900"
+              }`}
           >
             Todos ({paymentsList.length})
           </button>
 
           <button
             onClick={() => setActiveTab("pending")}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${
-              activeTab === "pending"
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === "pending"
                 ? "bg-amber-500 text-white shadow-sm"
                 : "text-amber-800 hover:bg-amber-100/60"
-            }`}
+              }`}
           >
             <Clock className="w-3.5 h-3.5" />
             <span>Por Revisar ({pendingApprovalCount})</span>
@@ -625,11 +620,10 @@ export function PaymentsManagementView({
 
           <button
             onClick={() => setActiveTab("pending_data")}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${
-              activeTab === "pending_data"
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === "pending_data"
                 ? "bg-rose-600 text-white shadow-sm"
                 : "text-rose-700 hover:bg-rose-100/60"
-            }`}
+              }`}
           >
             <AlertTriangle className="w-3.5 h-3.5" />
             <span>⚠️ Pendientes de Datos ({pendingDataCount})</span>
@@ -637,11 +631,10 @@ export function PaymentsManagementView({
 
           <button
             onClick={() => setActiveTab("approved")}
-            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${
-              activeTab === "approved"
+            className={`flex items-center gap-1 px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === "approved"
                 ? "bg-emerald-600 text-white shadow-sm"
                 : "text-emerald-800 hover:bg-emerald-100/60"
-            }`}
+              }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
             <span>Aprobados ({approvedCount})</span>
@@ -649,11 +642,10 @@ export function PaymentsManagementView({
 
           <button
             onClick={() => setActiveTab("rejected")}
-            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${
-              activeTab === "rejected"
-                ? "bg-slate-700 text-white shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            }`}
+            className={`px-3 py-1.5 rounded-xl transition cursor-pointer ${activeTab === "rejected"
+                ? "bg-neutral-700 text-white shadow-sm"
+                : "text-neutral-600 hover:text-neutral-900"
+              }`}
           >
             Rechazados ({paymentsList.filter((p) => p.status === "rejected").length})
           </button>
@@ -661,22 +653,22 @@ export function PaymentsManagementView({
 
         {/* Search Bar */}
         <div className="relative min-w-[240px]">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
             placeholder="Buscar por referencia, unidad..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition font-medium"
+            className="w-full pl-9 pr-4 py-2 bg-neutral-50 border border-neutral-200 rounded-2xl text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition font-medium"
           />
         </div>
       </div>
 
       {/* ================= PAYMENTS TABLE / LIST ================= */}
-      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-slate-200/80 shadow-md overflow-hidden">
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl border border-neutral-200/80 shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-100/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[11px]">
+            <thead className="bg-neutral-100/80 border-b border-neutral-200 text-neutral-600 font-bold uppercase tracking-wider text-[11px]">
               <tr>
                 <th className="px-4 py-3.5">Unidad / Inmueble</th>
                 <th className="px-4 py-3.5">Fecha & Origen</th>
@@ -687,19 +679,19 @@ export function PaymentsManagementView({
                 <th className="px-4 py-3.5 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-neutral-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-neutral-400">
                     <RefreshCw className="w-6 h-6 animate-spin mx-auto text-emerald-500 mb-2" />
                     Cargando transacciones de pago...
                   </td>
                 </tr>
               ) : filteredPayments.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                    <CreditCard className="w-8 h-8 mx-auto text-slate-300 mb-2" />
-                    <p className="font-bold text-slate-600">No se encontraron pagos</p>
+                  <td colSpan={7} className="px-4 py-12 text-center text-neutral-400">
+                    <CreditCard className="w-8 h-8 mx-auto text-neutral-300 mb-2" />
+                    <p className="font-bold text-neutral-600">No se encontraron pagos</p>
                     <p className="text-[11px]">
                       {searchQuery
                         ? "Ningún pago coincide con los filtros de búsqueda."
@@ -717,19 +709,19 @@ export function PaymentsManagementView({
                   return (
                     <tr
                       key={p.id}
-                      className="hover:bg-slate-50/60 transition group text-slate-700 font-medium"
+                      className="hover:bg-neutral-50/60 transition group text-neutral-700 font-medium"
                     >
                       {/* Unidad */}
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-2">
-                          <div className="w-8 h-8 rounded-xl bg-slate-100 text-slate-800 font-black flex items-center justify-center text-[11px] border border-slate-200">
+                          <div className="w-8 h-8 rounded-xl bg-neutral-100 text-neutral-800 font-black flex items-center justify-center text-[11px] border border-neutral-200">
                             {p.unitCode}
                           </div>
                           <div>
-                            <span className="font-bold text-slate-900 block">
+                            <span className="font-bold text-neutral-900 block">
                               Unidad {p.unitCode}
                             </span>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[10px] text-neutral-400">
                               {p.structureName || "Estructura principal"}
                             </span>
                           </div>
@@ -739,10 +731,10 @@ export function PaymentsManagementView({
                       {/* Fecha y Origen */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5">
-                          <span className="font-bold text-slate-800 block">
+                          <span className="font-bold text-neutral-800 block">
                             {p.paymentDate}
                           </span>
-                          <span className="text-[10px] text-slate-400">
+                          <span className="text-[10px] text-neutral-400">
                             {p.origin === "resident" ? "Por Residente" : "Pago Asistido"}
                           </span>
                         </div>
@@ -751,10 +743,10 @@ export function PaymentsManagementView({
                       {/* Método & Ref */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5">
-                          <span className="font-bold text-slate-800 block">
+                          <span className="font-bold text-neutral-800 block">
                             {p.methodName || "Transferencia / Depósito"}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-mono">
+                          <span className="text-[10px] text-neutral-500 font-mono">
                             Ref: {p.referenceNumber || <span className="text-amber-600 italic">S/R</span>}
                             {p.phoneFrom ? ` • Tel: ${p.phoneFrom}` : ""}
                           </span>
@@ -764,11 +756,11 @@ export function PaymentsManagementView({
                       {/* Monto */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5">
-                          <span className="font-extrabold text-slate-900 text-sm block">
+                          <span className="font-extrabold text-neutral-900 text-sm block">
                             ${parseFloat(p.amount).toFixed(2)} {p.currency}
                           </span>
                           {p.exchangeRate && (
-                            <span className="text-[10px] text-slate-400 block">
+                            <span className="text-[10px] text-neutral-400 block">
                               Tasa: {p.exchangeRate}
                             </span>
                           )}
@@ -796,7 +788,7 @@ export function PaymentsManagementView({
                             <span>Ver Recibo</span>
                           </button>
                         ) : (
-                          <span className="text-[10px] text-slate-400 italic">
+                          <span className="text-[10px] text-neutral-400 italic">
                             Sin comprobante
                           </span>
                         )}
@@ -823,8 +815,8 @@ export function PaymentsManagementView({
                           </span>
                         )}
                         {isRejected && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-200/80 border border-slate-300 px-2.5 py-1 rounded-full">
-                            <XCircle className="w-3 h-3 text-slate-500" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-600 bg-neutral-200/80 border border-neutral-300 px-2.5 py-1 rounded-full">
+                            <XCircle className="w-3 h-3 text-neutral-500" />
                             Rechazado
                           </span>
                         )}
@@ -848,7 +840,7 @@ export function PaymentsManagementView({
                                   setSelectedPaymentToReject(p);
                                   setShowRejectModal(true);
                                 }}
-                                className="px-2.5 py-1 rounded-xl bg-slate-200 hover:bg-rose-100 hover:text-rose-700 text-slate-700 font-bold text-[11px] transition cursor-pointer"
+                                className="px-2.5 py-1 rounded-xl bg-neutral-200 hover:bg-rose-100 hover:text-rose-700 text-neutral-700 font-bold text-[11px] transition cursor-pointer"
                                 title="Rechazar pago"
                               >
                                 Rechazar
@@ -881,7 +873,7 @@ export function PaymentsManagementView({
                           {/* Official Receipt Button (For all approved or registered payments) */}
                           <button
                             onClick={() => handleViewOfficialReceipt(p.id)}
-                            className="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition cursor-pointer"
+                            className="p-1.5 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition cursor-pointer"
                             title="Ver Recibo Oficial PDF"
                           >
                             <Receipt className="w-4 h-4 text-emerald-600" />
@@ -899,25 +891,25 @@ export function PaymentsManagementView({
 
       {/* ================= MODAL 1: REGISTRAR PAGO ASISTIDO (ADMIN) ================= */}
       {showAssistedPaymentModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-5 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-neutral-100 space-y-5 my-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
                   <Plus className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-neutral-900">
                     Registrar Pago Asistido
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-neutral-500">
                     Registro de pago en caja o recepción por administración
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowAssistedPaymentModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-xl"
+                className="text-neutral-400 hover:text-neutral-700 p-1 rounded-xl"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -926,14 +918,14 @@ export function PaymentsManagementView({
             <form onSubmit={handleCreateAssistedPayment} className="space-y-4 text-xs">
               {/* Unidad */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Unidad Residencial *
                 </label>
                 <select
                   required
                   value={assistedForm.unitId}
                   onChange={(e) => handleUnitChange(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-semibold"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-neutral-800 font-semibold"
                 >
                   <option value="">Seleccione la unidad que paga...</option>
                   {units.map((u) => (
@@ -946,18 +938,18 @@ export function PaymentsManagementView({
 
               {/* Cuotas pendientes detectadas */}
               {assistedForm.unitId && (
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+                <div className="p-3 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-700">
+                    <span className="font-bold text-neutral-700">
                       Cuotas pendientes detectadas:
                     </span>
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[10px] text-neutral-400">
                       {unitPendingCharges.length} cuotas pendientes
                     </span>
                   </div>
 
                   {loadingCharges ? (
-                    <p className="text-slate-400 italic">Consultando cuotas...</p>
+                    <p className="text-neutral-400 italic">Consultando cuotas...</p>
                   ) : unitPendingCharges.length === 0 ? (
                     <p className="text-emerald-600 text-[11px] font-medium">
                       ✓ La unidad está al día con sus cuotas registradas. (Se creará como abono general).
@@ -969,11 +961,10 @@ export function PaymentsManagementView({
                         return (
                           <label
                             key={ch.id}
-                            className={`flex items-center justify-between p-2 rounded-xl text-[11px] border cursor-pointer transition ${
-                              isChecked
-                                ? "bg-emerald-50/80 border-emerald-300 text-slate-900"
-                                : "bg-white border-slate-200 text-slate-600"
-                            }`}
+                            className={`flex items-center justify-between p-2 rounded-xl text-[11px] border cursor-pointer transition ${isChecked
+                                ? "bg-emerald-50/80 border-emerald-300 text-neutral-900"
+                                : "bg-white border-neutral-200 text-neutral-600"
+                              }`}
                           >
                             <div className="flex items-center gap-2">
                               <input
@@ -992,7 +983,7 @@ export function PaymentsManagementView({
                               />
                               <span className="font-bold">Período {ch.period}</span>
                             </div>
-                            <span className="font-black text-slate-800">
+                            <span className="font-black text-neutral-800">
                               ${parseFloat(ch.totalAmount).toFixed(2)}
                             </span>
                           </label>
@@ -1006,7 +997,7 @@ export function PaymentsManagementView({
               {/* Monto y Método */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Monto a Registrar ($) *
                   </label>
                   <input
@@ -1017,12 +1008,12 @@ export function PaymentsManagementView({
                     onChange={(e) =>
                       setAssistedForm((prev) => ({ ...prev, amount: e.target.value }))
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-black text-slate-900 text-sm"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-black text-neutral-900 text-sm"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Medio de Pago
                   </label>
                   <select
@@ -1030,7 +1021,7 @@ export function PaymentsManagementView({
                     onChange={(e) =>
                       setAssistedForm((prev) => ({ ...prev, methodId: e.target.value }))
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-medium"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-neutral-800 font-medium"
                   >
                     <option value="">Seleccione medio de pago...</option>
                     {paymentMethods.map((m) => (
@@ -1045,7 +1036,7 @@ export function PaymentsManagementView({
               {/* Fecha & Referencia */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     Fecha del Pago *
                   </label>
                   <input
@@ -1055,12 +1046,12 @@ export function PaymentsManagementView({
                     onChange={(e) =>
                       setAssistedForm((prev) => ({ ...prev, paymentDate: e.target.value }))
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-medium text-neutral-800"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-neutral-700 mb-1">
                     N° de Referencia Bancaria
                   </label>
                   <input
@@ -1070,14 +1061,14 @@ export function PaymentsManagementView({
                     onChange={(e) =>
                       setAssistedForm((prev) => ({ ...prev, referenceNumber: e.target.value }))
                     }
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-mono text-neutral-800"
                   />
                 </div>
               </div>
 
               {/* Teléfono origen */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Teléfono de Origen (Pago Móvil / Contacto)
                 </label>
                 <input
@@ -1087,13 +1078,13 @@ export function PaymentsManagementView({
                   onChange={(e) =>
                     setAssistedForm((prev) => ({ ...prev, phoneFrom: e.target.value }))
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-medium text-neutral-800"
                 />
               </div>
 
               {/* Subida de Comprobante Opcional */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Comprobante o Captura (Opcional)
                 </label>
                 <div className="flex items-center gap-2">
@@ -1101,7 +1092,7 @@ export function PaymentsManagementView({
                     type="file"
                     accept="image/*,application/pdf"
                     onChange={(e) => handleReceiptFileChange(e, "assisted")}
-                    className="text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                    className="text-xs text-neutral-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-neutral-100 file:text-neutral-700 hover:file:bg-neutral-200 cursor-pointer"
                   />
                   {assistedForm.receiptFileUrl && (
                     <span className="text-[11px] font-bold text-emerald-600">
@@ -1147,18 +1138,18 @@ export function PaymentsManagementView({
                           pendingDataReason: e.target.value,
                         }))
                       }
-                      className="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-slate-800 text-xs"
+                      className="w-full px-3 py-1.5 bg-white border border-amber-300 rounded-xl text-neutral-800 text-xs"
                     />
                   </div>
                 )}
               </div>
 
               {/* Botones */}
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-2 border-t border-neutral-200">
                 <button
                   type="button"
                   onClick={() => setShowAssistedPaymentModal(false)}
-                  className="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                  className="px-4 py-2 rounded-xl text-neutral-600 hover:bg-neutral-100 font-bold"
                 >
                   Cancelar
                 </button>
@@ -1177,25 +1168,25 @@ export function PaymentsManagementView({
 
       {/* ================= MODAL 2: MEDIOS DE PAGO DEL CONDOMINIO (RF-M07-001) ================= */}
       {showMethodsModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-slate-100 space-y-6 my-auto max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/70 backdrop-blur-sm overflow-y-auto animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border border-neutral-100 space-y-6 my-auto max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold">
                   <SlidersHorizontal className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">
+                  <h3 className="text-base font-bold text-neutral-900">
                     Medios de Pago del Condominio
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-neutral-500">
                     Cuentas receptoras oficiales visibles para los residentes
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowMethodsModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1 rounded-xl"
+                className="text-neutral-400 hover:text-neutral-700 p-1 rounded-xl"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -1203,36 +1194,34 @@ export function PaymentsManagementView({
 
             {/* List of active methods */}
             <div className="space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-600">
                 Medios de Pago Configurados ({paymentMethods.length})
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {paymentMethods.map((m) => (
                   <div
                     key={m.id}
-                    className={`p-4 rounded-2xl border transition space-y-2 ${
-                      m.isActive
-                        ? "bg-slate-50/80 border-slate-200"
-                        : "bg-slate-100/50 border-slate-200 opacity-60"
-                    }`}
+                    className={`p-4 rounded-2xl border transition space-y-2 ${m.isActive
+                        ? "bg-neutral-50/80 border-neutral-200"
+                        : "bg-neutral-100/50 border-neutral-200 opacity-60"
+                      }`}
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-extrabold text-slate-900 text-xs">
+                      <span className="font-extrabold text-neutral-900 text-xs">
                         {m.name}
                       </span>
                       <span
                         onClick={() => handleToggleMethodActive(m)}
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer transition ${
-                          m.isActive
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full cursor-pointer transition ${m.isActive
                             ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-200"
-                            : "bg-slate-200 text-slate-600 hover:bg-slate-300"
-                        }`}
+                            : "bg-neutral-200 text-neutral-600 hover:bg-neutral-300"
+                          }`}
                       >
                         {m.isActive ? "Activo" : "Inactivo"}
                       </span>
                     </div>
 
-                    <div className="text-[11px] text-slate-600 space-y-0.5">
+                    <div className="text-[11px] text-neutral-600 space-y-0.5">
                       {m.details?.bankName && <p>Banco: {m.details.bankName}</p>}
                       {m.details?.accountNumber && (
                         <p className="font-mono text-xs">N°: {m.details.accountNumber}</p>
@@ -1248,14 +1237,14 @@ export function PaymentsManagementView({
             </div>
 
             {/* Form to create new method */}
-            <div className="pt-4 border-t border-slate-200 space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+            <div className="pt-4 border-t border-neutral-200 space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-700">
                 + Agregar Nuevo Medio de Pago
               </h4>
               <form onSubmit={handleCreatePaymentMethod} className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <label className="block font-bold text-neutral-700 mb-1">
                       Nombre del Método *
                     </label>
                     <input
@@ -1266,12 +1255,12 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, name: e.target.value }))
                       }
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl"
+                      className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <label className="block font-bold text-neutral-700 mb-1">
                       Tipo de Instrumento
                     </label>
                     <select
@@ -1279,7 +1268,7 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, type: e.target.value }))
                       }
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-medium"
+                      className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-medium"
                     >
                       <option value="transfer">Transferencia Bancaria</option>
                       <option value="mobile_payment">Pago Móvil</option>
@@ -1292,7 +1281,7 @@ export function PaymentsManagementView({
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-slate-600 mb-1 font-medium">Banco</label>
+                    <label className="block text-neutral-600 mb-1 font-medium">Banco</label>
                     <input
                       type="text"
                       placeholder="ej: Banesco (0134)"
@@ -1300,11 +1289,11 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, bankName: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl"
+                      className="w-full px-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-600 mb-1 font-medium">N° de Cuenta</label>
+                    <label className="block text-neutral-600 mb-1 font-medium">N° de Cuenta</label>
                     <input
                       type="text"
                       placeholder="0134-..."
@@ -1312,11 +1301,11 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, accountNumber: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-mono"
+                      className="w-full px-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-xl font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-600 mb-1 font-medium">Teléfono Pago Móvil</label>
+                    <label className="block text-neutral-600 mb-1 font-medium">Teléfono Pago Móvil</label>
                     <input
                       type="text"
                       placeholder="0414-..."
@@ -1324,14 +1313,14 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, phone: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl"
+                      className="w-full px-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-xl"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-slate-600 mb-1 font-medium">Titular</label>
+                    <label className="block text-neutral-600 mb-1 font-medium">Titular</label>
                     <input
                       type="text"
                       placeholder="Condominio..."
@@ -1339,11 +1328,11 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, holderName: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl"
+                      className="w-full px-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-xl"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-600 mb-1 font-medium">CI / RIF</label>
+                    <label className="block text-neutral-600 mb-1 font-medium">CI / RIF</label>
                     <input
                       type="text"
                       placeholder="J-..."
@@ -1351,7 +1340,7 @@ export function PaymentsManagementView({
                       onChange={(e) =>
                         setNewMethodForm((prev) => ({ ...prev, holderId: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-xl font-mono"
+                      className="w-full px-3 py-1.5 bg-neutral-50 border border-neutral-300 rounded-xl font-mono"
                     />
                   </div>
                 </div>
@@ -1360,7 +1349,7 @@ export function PaymentsManagementView({
                   <button
                     type="submit"
                     disabled={loading}
-                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold transition shadow-md"
+                    className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold transition shadow-md"
                   >
                     Guardar Nuevo Método
                   </button>
@@ -1373,25 +1362,25 @@ export function PaymentsManagementView({
 
       {/* ================= MODAL 3: COMPLETAR DATOS PENDIENTES (RF-M07-009) ================= */}
       {showCompleteDataModal && selectedPaymentToComplete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-neutral-100 space-y-4 my-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
                   <FileCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
+                  <h3 className="text-sm font-bold text-neutral-900">
                     Completar Datos de Pago
                   </h3>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-[11px] text-neutral-500">
                     Unidad {selectedPaymentToComplete.unitCode} • Monto: ${selectedPaymentToComplete.amount}
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowCompleteDataModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-neutral-400 hover:text-neutral-700 p-1"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1406,7 +1395,7 @@ export function PaymentsManagementView({
 
             <form onSubmit={handleCompleteDataSubmit} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   N° de Referencia Bancaria *
                 </label>
                 <input
@@ -1420,12 +1409,12 @@ export function PaymentsManagementView({
                       referenceNumber: e.target.value,
                     }))
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl font-mono text-slate-900"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl font-mono text-neutral-900"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Teléfono de Contacto / Pago Móvil
                 </label>
                 <input
@@ -1438,27 +1427,27 @@ export function PaymentsManagementView({
                       phoneFrom: e.target.value,
                     }))
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-neutral-800"
                 />
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Adjuntar Comprobante
                 </label>
                 <input
                   type="file"
                   accept="image/*,application/pdf"
                   onChange={(e) => handleReceiptFileChange(e, "complete")}
-                  className="text-xs text-slate-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 file:text-slate-700"
+                  className="text-xs text-neutral-500 file:mr-2 file:py-1 file:px-2.5 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-neutral-100 file:text-neutral-700"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200">
+              <div className="flex justify-end gap-2 pt-2 border-t border-neutral-200">
                 <button
                   type="button"
                   onClick={() => setShowCompleteDataModal(false)}
-                  className="px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                  className="px-3 py-1.5 rounded-xl text-neutral-600 hover:bg-neutral-100 font-bold"
                 >
                   Cancelar
                 </button>
@@ -1477,20 +1466,20 @@ export function PaymentsManagementView({
 
       {/* ================= MODAL 4: RECHAZAR PAGO ================= */}
       {showRejectModal && selectedPaymentToReject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/70 backdrop-blur-sm animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-neutral-100 space-y-4 my-auto">
             <div className="flex items-center gap-2 text-rose-600">
               <XCircle className="w-5 h-5" />
-              <h3 className="text-sm font-bold text-slate-900">Rechazar Pago</h3>
+              <h3 className="text-sm font-bold text-neutral-900">Rechazar Pago</h3>
             </div>
 
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-neutral-600">
               Indique el motivo por el cual este pago no es válido (ej: referencia no encontrada en extracto bancario, monto incorrecto).
             </p>
 
             <form onSubmit={handleRejectPayment} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-700 mb-1">
                   Motivo de Rechazo *
                 </label>
                 <textarea
@@ -1501,7 +1490,7 @@ export function PaymentsManagementView({
                   onChange={(e) =>
                     setRejectForm((prev) => ({ ...prev, reason: e.target.value }))
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-neutral-800"
                 />
               </div>
 
@@ -1509,7 +1498,7 @@ export function PaymentsManagementView({
                 <button
                   type="button"
                   onClick={() => setShowRejectModal(false)}
-                  className="px-3 py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 font-bold"
+                  className="px-3 py-1.5 rounded-xl text-neutral-600 hover:bg-neutral-100 font-bold"
                 >
                   Cancelar
                 </button>
@@ -1528,19 +1517,19 @@ export function PaymentsManagementView({
 
       {/* ================= MODAL 5: VISOR DE COMPROBANTE SUBIDO ================= */}
       {showReceiptViewerModal && selectedReceiptUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-md animate-in fade-in">
           <div className="bg-white rounded-3xl max-w-lg w-full p-5 shadow-2xl space-y-3 my-auto">
             <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-800 text-xs">Comprobante Adjunto</span>
+              <span className="font-bold text-neutral-800 text-xs">Comprobante Adjunto</span>
               <button
                 onClick={() => setShowReceiptViewerModal(false)}
-                className="text-slate-400 hover:text-slate-800 p-1 rounded-xl"
+                className="text-neutral-400 hover:text-neutral-800 p-1 rounded-xl"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="rounded-2xl overflow-hidden bg-slate-100 flex items-center justify-center max-h-[70vh]">
+            <div className="rounded-2xl overflow-hidden bg-neutral-100 flex items-center justify-center max-h-[70vh]">
               {selectedReceiptUrl.startsWith("data:image") || selectedReceiptUrl.startsWith("http") ? (
                 <img
                   src={selectedReceiptUrl}

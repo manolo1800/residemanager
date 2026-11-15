@@ -26,6 +26,7 @@ export const createFeePlanSchema = z.object({
 
 export const updateFeePlanSchema = z.object({
   name: z.string().min(1).optional(),
+  type: feeTypeEnum.optional(),
   mode: feeModeEnum.optional(),
   amount: z.union([z.string(), z.number()]).transform((v) => String(v)).optional(),
   currency: z.string().optional(),
@@ -73,3 +74,54 @@ export const createCurrencyRateSchema = z.object({
 });
 
 export type CreateCurrencyRateRequest = z.infer<typeof createCurrencyRateSchema>;
+
+// Sync Currency Rate from External API Provider
+export const syncCurrencyRateSchema = z.object({
+  condominiumId: z.string().uuid(),
+  fromCurrency: z.string().min(1).max(10).default("USD"),
+  toCurrency: z.string().min(1).max(10).default("VES"),
+  effectiveDate: z.string().min(10).optional(),
+});
+
+export type SyncCurrencyRateRequest = z.infer<typeof syncCurrencyRateSchema>;
+
+// Live Exchange Rate Query
+export const liveCurrencyRateQuerySchema = z.object({
+  fromCurrency: z.string().min(1).max(10).default("USD"),
+  toCurrency: z.string().min(1).max(10).default("VES"),
+  condominiumId: z.string().uuid().optional(),
+  forceRefresh: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === "true"),
+});
+
+export type LiveCurrencyRateQuery = z.infer<typeof liveCurrencyRateQuerySchema>;
+
+// Currency Conversion Query
+export const convertCurrencyQuerySchema = z.object({
+  amount: z
+    .union([z.string(), z.number()])
+    .transform((v) => Number(v))
+    .refine((v) => !Number.isNaN(v) && v >= 0, "El monto debe ser un número mayor o igual a 0"),
+  fromCurrency: z.string().min(1).max(10).default("USD"),
+  toCurrency: z.string().min(1).max(10).default("VES"),
+  condominiumId: z.string().uuid().optional(),
+  forceRefresh: z
+    .union([z.boolean(), z.string()])
+    .optional()
+    .transform((v) => v === true || v === "true"),
+});
+
+export type ConvertCurrencyQuery = z.infer<typeof convertCurrencyQuerySchema>;
+
+// External USD/VES API payload validation schema
+export const usdVesExternalApiResponseSchema = z.object({
+  dolar: z.string(),
+  moneda: z.string().default("USD"),
+  success: z.boolean(),
+  valor_float: z.number().positive().optional(),
+});
+
+export type UsdVesExternalApiResponse = z.infer<typeof usdVesExternalApiResponseSchema>;
+

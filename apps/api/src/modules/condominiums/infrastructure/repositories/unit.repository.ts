@@ -131,18 +131,25 @@ export class UnitRepository {
     return results[0] || null;
   }
 
-  async findByCode(code: string, condominiumId: string, tenantId: string) {
+  async findByCode(
+    code: string,
+    condominiumId: string,
+    tenantId: string,
+    structureId?: string | null
+  ) {
+    const conditions = [
+      eq(units.code, code.trim()),
+      eq(units.condominiumId, condominiumId),
+      eq(units.tenantId, tenantId),
+      isNull(units.deletedAt),
+    ];
+    if (structureId) {
+      conditions.push(eq(units.structureId, structureId));
+    }
     const results = await this.dbService.db
       .select()
       .from(units)
-      .where(
-        and(
-          eq(units.code, code.trim()),
-          eq(units.condominiumId, condominiumId),
-          eq(units.tenantId, tenantId),
-          isNull(units.deletedAt)
-        )
-      );
+      .where(and(...conditions));
     return results[0] || null;
   }
 

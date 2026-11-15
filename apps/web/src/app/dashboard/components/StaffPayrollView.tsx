@@ -461,19 +461,15 @@ export function StaffPayrollView({
   return (
     <div className="space-y-6">
       {/* ================= HEADER PRINCIPAL ================= */}
-      <div className="bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-sky-800/40 relative overflow-hidden">
-        <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="bg-[#0A0A0A] rounded-3xl p-6 sm:p-8 text-white shadow-xl border border-neutral-800 relative overflow-hidden">
+        <div className="absolute -right-10 -bottom-10 w-64 h-64 bg-white/5 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-semibold uppercase tracking-wider">
-              <Users className="w-3.5 h-3.5" />
-              Recursos Humanos & Nómina • Fase 7
-            </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Personal, Nómina y Asistencia
             </h1>
-            <p className="text-slate-300 text-sm max-w-2xl leading-relaxed">
+            <p className="text-neutral-300 text-sm max-w-2xl leading-relaxed">
               Gestión integral de colaboradores del condominio: contratos con 3 modalidades legales,
               control de asistencia diaria, cálculo de nómina con descuentos automáticos de adelantos y recibos PDF oficiales.
             </p>
@@ -496,7 +492,7 @@ export function StaffPayrollView({
             </button>
             <button
               onClick={() => setShowCreateStaffModal(true)}
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition shadow-lg shadow-sky-600/30"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-950 hover:bg-neutral-800 text-white font-bold text-xs transition shadow-lg shadow-sm"
             >
               <Plus className="w-4 h-4" />
               Registrar Personal
@@ -507,12 +503,12 @@ export function StaffPayrollView({
         {/* ================= TARJETAS KPIS ================= */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-6 border-t border-white/10">
           <div className="bg-white/5 rounded-2xl p-4 border border-white/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <div className="flex items-center justify-between text-neutral-400 text-xs mb-1">
               <span>Personal Activo</span>
               <UserCheck className="w-4 h-4 text-sky-400" />
             </div>
             <div className="text-2xl font-black text-white">{stats.activeWorkers}</div>
-            <div className="text-[10px] text-slate-400 mt-1 flex gap-2">
+            <div className="text-[10px] text-neutral-400 mt-1 flex gap-2">
               <span className="text-sky-300 font-semibold">{stats.individualCount} Ind.</span>
               <span>•</span>
               <span className="text-amber-300 font-semibold">{stats.companyCount} Emp.</span>
@@ -522,7 +518,7 @@ export function StaffPayrollView({
           </div>
 
           <div className="bg-white/5 rounded-2xl p-4 border border-white/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <div className="flex items-center justify-between text-neutral-400 text-xs mb-1">
               <span>Nómina Mensual Est.</span>
               <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
@@ -535,7 +531,7 @@ export function StaffPayrollView({
           </div>
 
           <div className="bg-white/5 rounded-2xl p-4 border border-white/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <div className="flex items-center justify-between text-neutral-400 text-xs mb-1">
               <span>Saldo Adelantos Activos</span>
               <CreditCard className="w-4 h-4 text-amber-400" />
             </div>
@@ -548,7 +544,7 @@ export function StaffPayrollView({
           </div>
 
           <div className="bg-white/5 rounded-2xl p-4 border border-white/10 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-slate-400 text-xs mb-1">
+            <div className="flex items-center justify-between text-neutral-400 text-xs mb-1">
               <span>Períodos de Nómina</span>
               <Calendar className="w-4 h-4 text-purple-400" />
             </div>
@@ -561,14 +557,13 @@ export function StaffPayrollView({
       </div>
 
       {/* ================= TABS DE NAVEGACIÓN ================= */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap items-center gap-2 border-b border-neutral-200 pb-3">
         <button
           onClick={() => setActiveTab("staff")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === "staff"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${activeTab === "staff"
               ? "bg-sky-600 text-white shadow-md shadow-sky-600/20"
-              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-          }`}
+              : "bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200"
+            }`}
         >
           <Users className="w-4 h-4" />
           Plantilla de Personal ({staffList.length})
@@ -576,11 +571,10 @@ export function StaffPayrollView({
 
         <button
           onClick={() => setActiveTab("attendance")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === "attendance"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${activeTab === "attendance"
               ? "bg-sky-600 text-white shadow-md shadow-sky-600/20"
-              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-          }`}
+              : "bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200"
+            }`}
         >
           <Clock className="w-4 h-4" />
           Control de Asistencia
@@ -588,11 +582,10 @@ export function StaffPayrollView({
 
         <button
           onClick={() => setActiveTab("payroll")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === "payroll"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${activeTab === "payroll"
               ? "bg-sky-600 text-white shadow-md shadow-sky-600/20"
-              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-          }`}
+              : "bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200"
+            }`}
         >
           <DollarSign className="w-4 h-4" />
           Nómina y Recibos PDF
@@ -600,11 +593,10 @@ export function StaffPayrollView({
 
         <button
           onClick={() => setActiveTab("advances")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === "advances"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${activeTab === "advances"
               ? "bg-sky-600 text-white shadow-md shadow-sky-600/20"
-              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-          }`}
+              : "bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200"
+            }`}
         >
           <CreditCard className="w-4 h-4" />
           Adelantos de Sueldo ({advances.length})
@@ -612,11 +604,10 @@ export function StaffPayrollView({
 
         <button
           onClick={() => setActiveTab("templates")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${
-            activeTab === "templates"
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition ${activeTab === "templates"
               ? "bg-sky-600 text-white shadow-md shadow-sky-600/20"
-              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-          }`}
+              : "bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200"
+            }`}
         >
           <FileText className="w-4 h-4" />
           Plantillas de Contrato ({templates.length})
@@ -625,7 +616,7 @@ export function StaffPayrollView({
         <button
           onClick={loadAllData}
           title="Recargar datos"
-          className="ml-auto p-2 bg-white text-slate-500 hover:text-slate-900 rounded-xl border border-slate-200 transition"
+          className="ml-auto p-2 bg-white text-neutral-500 hover:text-neutral-900 rounded-xl border border-neutral-200 transition"
         >
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
         </button>
@@ -635,15 +626,15 @@ export function StaffPayrollView({
       {activeTab === "staff" && (
         <div className="space-y-4">
           {/* Barra de Filtros */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="bg-white p-4 rounded-2xl border border-neutral-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+              <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
               <input
                 type="text"
                 placeholder="Buscar por nombre, cargo o documento..."
                 value={staffSearch}
                 onChange={(e) => setStaffSearch(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-full pl-9 pr-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs text-neutral-800 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
             </div>
 
@@ -651,7 +642,7 @@ export function StaffPayrollView({
               <select
                 value={contractTypeFilter}
                 onChange={(e) => setContractTypeFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+                className="px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-medium text-neutral-700"
               >
                 <option value="all">Todos los Contratos</option>
                 <option value="individual">Individual (Particular)</option>
@@ -662,7 +653,7 @@ export function StaffPayrollView({
               <select
                 value={staffStatusFilter}
                 onChange={(e) => setStaffStatusFilter(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+                className="px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-medium text-neutral-700"
               >
                 <option value="all">Todos los Estados</option>
                 <option value="active">Activos</option>
@@ -674,10 +665,10 @@ export function StaffPayrollView({
 
           {/* Listado de Trabajadores */}
           {filteredStaff.length === 0 ? (
-            <div className="bg-white p-12 text-center rounded-2xl border border-slate-200 shadow-sm space-y-3">
-              <Users className="w-12 h-12 text-slate-300 mx-auto" />
-              <h3 className="font-bold text-slate-700 text-sm">No se encontraron trabajadores</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+            <div className="bg-white p-12 text-center rounded-2xl border border-neutral-200 shadow-sm space-y-3">
+              <Users className="w-12 h-12 text-neutral-300 mx-auto" />
+              <h3 className="font-bold text-neutral-700 text-sm">No se encontraron trabajadores</h3>
+              <p className="text-xs text-neutral-500 max-w-sm mx-auto">
                 No hay registros que coincidan con la búsqueda. Puedes registrar un nuevo trabajador haciendo clic en "Registrar Personal".
               </p>
             </div>
@@ -686,7 +677,7 @@ export function StaffPayrollView({
               {filteredStaff.map((worker) => (
                 <div
                   key={worker.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition space-y-4 relative overflow-hidden"
+                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-sm hover:shadow-md transition space-y-4 relative overflow-hidden"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -694,8 +685,8 @@ export function StaffPayrollView({
                         {worker.personName?.slice(0, 2).toUpperCase() || "ST"}
                       </div>
                       <div>
-                        <h4 className="font-bold text-slate-900 text-sm">{worker.personName}</h4>
-                        <div className="flex items-center gap-2 text-xs text-slate-500 font-medium">
+                        <h4 className="font-bold text-neutral-900 text-sm">{worker.personName}</h4>
+                        <div className="flex items-center gap-2 text-xs text-neutral-500 font-medium">
                           <span>{worker.personDocType}-{worker.personDocNumber}</span>
                           <span>•</span>
                           <span className="text-sky-700 font-semibold">{worker.position}</span>
@@ -704,36 +695,35 @@ export function StaffPayrollView({
                     </div>
 
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                        worker.contractType === "individual"
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${worker.contractType === "individual"
                           ? "bg-blue-50 text-blue-700 border-blue-200"
                           : worker.contractType === "company"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                      }`}
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}
                     >
                       {worker.contractType === "individual"
                         ? "Individual"
                         : worker.contractType === "company"
-                        ? "Empresa (RIF)"
-                        : "Cooperativa"}
+                          ? "Empresa (RIF)"
+                          : "Cooperativa"}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-3 border border-slate-100">
+                  <div className="grid grid-cols-2 gap-2 text-xs bg-neutral-50 rounded-xl p-3 border border-neutral-100">
                     <div>
-                      <span className="text-slate-400 block text-[10px] font-medium uppercase">Remuneración</span>
-                      <span className="font-bold text-slate-900 text-sm">
+                      <span className="text-neutral-400 block text-[10px] font-medium uppercase">Remuneración</span>
+                      <span className="font-bold text-neutral-900 text-sm">
                         {currencySymbol}{Number(worker.salary).toFixed(2)}
                       </span>
-                      <span className="text-[10px] text-slate-500 block">
+                      <span className="text-[10px] text-neutral-500 block">
                         {worker.payFrequency === "biweekly" ? "Quincenal" : worker.payFrequency === "weekly" ? "Semanal" : "Mensual"}
                       </span>
                     </div>
 
                     <div>
-                      <span className="text-slate-400 block text-[10px] font-medium uppercase">Ingreso</span>
-                      <span className="font-semibold text-slate-800">{worker.hireDate}</span>
+                      <span className="text-neutral-400 block text-[10px] font-medium uppercase">Ingreso</span>
+                      <span className="font-semibold text-neutral-800">{worker.hireDate}</span>
                       <span className="text-[10px] text-emerald-600 font-medium block">
                         {worker.status === "active" ? "● Activo" : "● Inactivo"}
                       </span>
@@ -741,17 +731,17 @@ export function StaffPayrollView({
                   </div>
 
                   {worker.bankName && (
-                    <div className="text-[11px] text-slate-600 bg-slate-50/50 px-3 py-1.5 rounded-lg border border-slate-100 flex items-center justify-between">
-                      <span className="font-medium text-slate-500">{worker.bankName}:</span>
-                      <span className="font-mono text-slate-700">{worker.bankAccount || "Cuenta no especificada"}</span>
+                    <div className="text-[11px] text-neutral-600 bg-neutral-50/50 px-3 py-1.5 rounded-lg border border-neutral-100 flex items-center justify-between">
+                      <span className="font-medium text-neutral-500">{worker.bankName}:</span>
+                      <span className="font-mono text-neutral-700">{worker.bankAccount || "Cuenta no especificada"}</span>
                     </div>
                   )}
 
                   {/* Acciones */}
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
                     <button
                       onClick={() => handleGenerateContract(worker)}
-                      className="flex-1 py-1.5 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5"
+                      className="flex-1 py-1.5 px-2 bg-neutral-100 hover:bg-neutral-200 text-neutral-700 rounded-lg text-xs font-semibold transition flex items-center justify-center gap-1.5"
                     >
                       <FileText className="w-3.5 h-3.5 text-sky-600" />
                       Contrato Legal
@@ -761,7 +751,7 @@ export function StaffPayrollView({
                         href={worker.documentUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs font-medium transition"
+                        className="p-1.5 bg-neutral-100 hover:bg-neutral-200 text-neutral-600 rounded-lg text-xs font-medium transition"
                         title="Ver documento adjunto (cédula/RIF)"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -778,14 +768,14 @@ export function StaffPayrollView({
       {/* ================= CONTENIDO DE TAB 2: ASISTENCIA ================= */}
       {activeTab === "attendance" && (
         <div className="space-y-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold">
                 <Calendar className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Control de Asistencia y Puntualidad</h3>
-                <p className="text-xs text-slate-500">Registro de asistencia diaria por colaborador</p>
+                <h3 className="font-bold text-neutral-900 text-sm">Control de Asistencia y Puntualidad</h3>
+                <p className="text-xs text-neutral-500">Registro de asistencia diaria por colaborador</p>
               </div>
             </div>
 
@@ -796,7 +786,7 @@ export function StaffPayrollView({
                   d.setDate(d.getDate() - 1);
                   setAttendanceDate(d.toISOString().slice(0, 10));
                 }}
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition"
+                className="p-2 bg-neutral-100 hover:bg-neutral-200 rounded-xl text-neutral-600 transition"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -805,7 +795,7 @@ export function StaffPayrollView({
                 type="date"
                 value={attendanceDate}
                 onChange={(e) => setAttendanceDate(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                className="px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-800"
               />
 
               <button
@@ -814,7 +804,7 @@ export function StaffPayrollView({
                   d.setDate(d.getDate() + 1);
                   setAttendanceDate(d.toISOString().slice(0, 10));
                 }}
-                className="p-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-slate-600 transition"
+                className="p-2 bg-neutral-100 hover:bg-neutral-200 rounded-xl text-neutral-600 transition"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -829,9 +819,9 @@ export function StaffPayrollView({
           </div>
 
           {/* Tabla de Asistencia del Día */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
+            <div className="p-4 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
                 Trabajadores del Condominio — Fecha: {attendanceDate}
               </span>
               <div className="flex items-center gap-3 text-xs">
@@ -847,7 +837,7 @@ export function StaffPayrollView({
               </div>
             </div>
 
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-neutral-100">
               {staffList
                 .filter((s) => s.status === "active")
                 .map((worker) => {
@@ -857,15 +847,15 @@ export function StaffPayrollView({
                   return (
                     <div
                       key={worker.id}
-                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/70 transition"
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-neutral-50/70 transition"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">
+                        <div className="w-9 h-9 rounded-xl bg-neutral-100 text-neutral-700 font-bold text-xs flex items-center justify-center">
                           {worker.personName?.slice(0, 2).toUpperCase()}
                         </div>
                         <div>
-                          <h4 className="font-bold text-slate-900 text-sm">{worker.personName}</h4>
-                          <span className="text-xs text-slate-500 font-medium">
+                          <h4 className="font-bold text-neutral-900 text-sm">{worker.personName}</h4>
+                          <span className="text-xs text-neutral-500 font-medium">
                             {worker.position} • {worker.contractType}
                           </span>
                         </div>
@@ -875,11 +865,10 @@ export function StaffPayrollView({
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleQuickAttendance(worker.id, "present")}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                            currentStatus === "present"
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${currentStatus === "present"
                               ? "bg-emerald-600 text-white shadow-sm"
                               : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200"
-                          }`}
+                            }`}
                         >
                           <Check className="w-3.5 h-3.5" />
                           Presente
@@ -887,11 +876,10 @@ export function StaffPayrollView({
 
                         <button
                           onClick={() => handleQuickAttendance(worker.id, "late")}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                            currentStatus === "late"
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${currentStatus === "late"
                               ? "bg-amber-600 text-white shadow-sm"
                               : "bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200"
-                          }`}
+                            }`}
                         >
                           <Clock className="w-3.5 h-3.5" />
                           Tardanza
@@ -899,11 +887,10 @@ export function StaffPayrollView({
 
                         <button
                           onClick={() => handleQuickAttendance(worker.id, "absent")}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                            currentStatus === "absent"
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${currentStatus === "absent"
                               ? "bg-rose-600 text-white shadow-sm"
                               : "bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200"
-                          }`}
+                            }`}
                         >
                           <UserX className="w-3.5 h-3.5" />
                           Ausente
@@ -911,11 +898,10 @@ export function StaffPayrollView({
 
                         <button
                           onClick={() => handleQuickAttendance(worker.id, "justified")}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                            currentStatus === "justified"
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${currentStatus === "justified"
                               ? "bg-sky-600 text-white shadow-sm"
                               : "bg-sky-50 text-sky-700 hover:bg-sky-100 border border-sky-200"
-                          }`}
+                            }`}
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
                           Justificado
@@ -933,31 +919,30 @@ export function StaffPayrollView({
       {activeTab === "payroll" && (
         <div className="space-y-5">
           {/* Selector de Período y Acciones */}
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold">
                 <CalendarCheck2 className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">
+                <h3 className="font-bold text-neutral-900 text-sm">
                   {selectedPeriod
                     ? `Período: ${selectedPeriod.startDate} al ${selectedPeriod.endDate}`
                     : "Selecciona un Período"}
                 </h3>
                 <span
-                  className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border mt-1 ${
-                    selectedPeriod?.status === "paid"
+                  className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full border mt-1 ${selectedPeriod?.status === "paid"
                       ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                       : selectedPeriod?.status === "closed"
-                      ? "bg-blue-50 text-blue-700 border-blue-200"
-                      : "bg-amber-50 text-amber-700 border-amber-200"
-                  }`}
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : "bg-amber-50 text-amber-700 border-amber-200"
+                    }`}
                 >
                   {selectedPeriod?.status === "paid"
                     ? "✓ Pagada Completamente"
                     : selectedPeriod?.status === "closed"
-                    ? "Cerrada (Lista para Pago)"
-                    : "Borrador (En Proceso)"}
+                      ? "Cerrada (Lista para Pago)"
+                      : "Borrador (En Proceso)"}
                 </span>
               </div>
             </div>
@@ -970,7 +955,7 @@ export function StaffPayrollView({
                   const p = payrollPeriods.find((x) => x.id === e.target.value);
                   if (p) handleSelectPeriod(p);
                 }}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                className="px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-bold text-neutral-800"
               >
                 {payrollPeriods.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1001,12 +986,12 @@ export function StaffPayrollView({
           </div>
 
           {/* Tabla de Ítems de Nómina */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-sm overflow-hidden">
+            <div className="p-4 bg-neutral-50 border-b border-neutral-200 flex items-center justify-between">
+              <span className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
                 Desglose Individual de Sueldos y Deducciones
               </span>
-              <span className="text-xs font-bold text-slate-900">
+              <span className="text-xs font-bold text-neutral-900">
                 Total Neto Período: {currencySymbol}
                 {payrollItems
                   .reduce((acc, curr) => acc + (Number(curr.netAmount) || 0), 0)
@@ -1016,32 +1001,32 @@ export function StaffPayrollView({
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 font-bold border-b border-slate-200">
+                <thead className="bg-neutral-50 text-neutral-500 font-bold border-b border-neutral-200">
                   <tr>
                     <th className="py-3 px-4">Trabajador / Cargo</th>
                     <th className="py-3 px-4">Contrato</th>
                     <th className="py-3 px-4 text-right">Sueldo Base</th>
                     <th className="py-3 px-4 text-right">Desc. Adelanto</th>
-                    <th className="py-3 px-4 text-right font-black text-slate-900">Neto a Percibir</th>
+                    <th className="py-3 px-4 text-right font-black text-neutral-900">Neto a Percibir</th>
                     <th className="py-3 px-4 text-center">Estado</th>
                     <th className="py-3 px-4 text-center">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   {payrollItems.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50 transition">
+                    <tr key={item.id} className="hover:bg-neutral-50 transition">
                       <td className="py-3 px-4">
-                        <div className="font-bold text-slate-900">{item.personName}</div>
-                        <div className="text-[10px] text-slate-500 font-medium">{item.position}</div>
+                        <div className="font-bold text-neutral-900">{item.personName}</div>
+                        <div className="text-[10px] text-neutral-500 font-medium">{item.position}</div>
                       </td>
 
                       <td className="py-3 px-4">
-                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 capitalize">
+                        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-700 border border-neutral-200 capitalize">
                           {item.contractType}
                         </span>
                       </td>
 
-                      <td className="py-3 px-4 text-right font-semibold text-slate-700">
+                      <td className="py-3 px-4 text-right font-semibold text-neutral-700">
                         {currencySymbol}{Number(item.baseSalary).toFixed(2)}
                       </td>
 
@@ -1055,11 +1040,10 @@ export function StaffPayrollView({
 
                       <td className="py-3 px-4 text-center">
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                            item.status === "paid"
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.status === "paid"
                               ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : "bg-amber-50 text-amber-700 border-amber-200"
-                          }`}
+                            }`}
                         >
                           {item.status === "paid" ? "Pagado" : "Pendiente"}
                         </span>
@@ -1086,10 +1070,10 @@ export function StaffPayrollView({
       {/* ================= CONTENIDO DE TAB 4: ADELANTOS ================= */}
       {activeTab === "advances" && (
         <div className="space-y-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Adelantos y Préstamos de Personal</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-neutral-900 text-sm">Adelantos y Préstamos de Personal</h3>
+              <p className="text-xs text-neutral-500">
                 Gestión de adelantos con programación de cuotas y descuento automático en nómina
               </p>
             </div>
@@ -1106,62 +1090,61 @@ export function StaffPayrollView({
             {advances.map((adv) => (
               <div
                 key={adv.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3"
+                className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-sm space-y-3"
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{adv.personName}</h4>
-                    <span className="text-xs text-slate-500 font-medium">{adv.position}</span>
+                    <h4 className="font-bold text-neutral-900 text-sm">{adv.personName}</h4>
+                    <span className="text-xs text-neutral-500 font-medium">{adv.position}</span>
                   </div>
                   <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                      adv.status === "approved"
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${adv.status === "approved"
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                         : adv.status === "applied"
-                        ? "bg-slate-100 text-slate-700 border-slate-200"
-                        : adv.status === "rejected"
-                        ? "bg-rose-50 text-rose-700 border-rose-200"
-                        : "bg-amber-50 text-amber-700 border-amber-200"
-                    }`}
+                          ? "bg-neutral-100 text-neutral-700 border-neutral-200"
+                          : adv.status === "rejected"
+                            ? "bg-rose-50 text-rose-700 border-rose-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                      }`}
                   >
                     {adv.status === "approved"
                       ? "Aprobado (Cobrando)"
                       : adv.status === "applied"
-                      ? "Completamente Liquidado"
-                      : adv.status === "rejected"
-                      ? "Rechazado"
-                      : "Pendiente de Aprobación"}
+                        ? "Completamente Liquidado"
+                        : adv.status === "rejected"
+                          ? "Rechazado"
+                          : "Pendiente de Aprobación"}
                   </span>
                 </div>
 
-                <div className="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-2 text-xs">
+                <div className="bg-neutral-50 rounded-xl p-3 border border-neutral-100 space-y-2 text-xs">
                   <div className="flex justify-between">
-                    <span className="text-slate-500 font-medium">Monto Total:</span>
-                    <span className="font-bold text-slate-900">
+                    <span className="text-neutral-500 font-medium">Monto Total:</span>
+                    <span className="font-bold text-neutral-900">
                       {currencySymbol}{Number(adv.amount).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 font-medium">Saldo Restante:</span>
+                    <span className="text-neutral-500 font-medium">Saldo Restante:</span>
                     <span className="font-bold text-rose-600">
                       {currencySymbol}{Number(adv.remaining).toFixed(2)}
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500 font-medium">Cuotas Programadas:</span>
-                    <span className="font-bold text-slate-800">{adv.installments} cuotas</span>
+                    <span className="text-neutral-500 font-medium">Cuotas Programadas:</span>
+                    <span className="font-bold text-neutral-800">{adv.installments} cuotas</span>
                   </div>
                 </div>
 
                 {adv.reason && (
-                  <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg italic">
+                  <p className="text-xs text-neutral-600 bg-neutral-50 p-2 rounded-lg italic">
                     "{adv.reason}"
                   </p>
                 )}
 
                 {/* Acciones de Aprobación */}
                 {adv.status === "pending" && (
-                  <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex items-center gap-2 pt-2 border-t border-neutral-100">
                     <button
                       onClick={() => handleApproveAdvance(adv.id, "approved")}
                       className="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition shadow-sm"
@@ -1185,10 +1168,10 @@ export function StaffPayrollView({
       {/* ================= CONTENIDO DE TAB 5: PLANTILLAS ================= */}
       {activeTab === "templates" && (
         <div className="space-y-4">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-sm flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">Plantillas y Formatos de Contratos Legales</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="font-bold text-neutral-900 text-sm">Plantillas y Formatos de Contratos Legales</h3>
+              <p className="text-xs text-neutral-500">
                 Modelos de contratación formal con reemplazo dinámico de variables
               </p>
             </div>
@@ -1198,7 +1181,7 @@ export function StaffPayrollView({
             {templates.map((tpl) => (
               <div
                 key={tpl.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3 flex flex-col justify-between"
+                className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-sm space-y-3 flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -1207,8 +1190,8 @@ export function StaffPayrollView({
                     </span>
                     <FileCheck className="w-4 h-4 text-sky-600" />
                   </div>
-                  <h4 className="font-bold text-slate-900 text-sm">{tpl.name}</h4>
-                  <pre className="mt-3 text-[11px] text-slate-600 bg-slate-50 p-3 rounded-xl border border-slate-100 whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
+                  <h4 className="font-bold text-neutral-900 text-sm">{tpl.name}</h4>
+                  <pre className="mt-3 text-[11px] text-neutral-600 bg-neutral-50 p-3 rounded-xl border border-neutral-100 whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
                     {tpl.body}
                   </pre>
                 </div>
@@ -1220,68 +1203,68 @@ export function StaffPayrollView({
 
       {/* ================= MODAL: RECIBO OFICIAL DE NÓMINA ================= */}
       {showReceiptModal && selectedReceiptItem && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto print:p-0 print:shadow-none">
             {/* Encabezado del Recibo */}
-            <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div className="flex items-start justify-between border-b border-neutral-200 pb-4">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-sky-600 text-white font-black text-lg flex items-center justify-center shadow-lg shadow-sky-600/30">
+                <div className="w-12 h-12 rounded-2xl bg-sky-600 text-white font-black text-lg flex items-center justify-center shadow-lg shadow-sm">
                   RM
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-slate-900 uppercase">
+                  <h3 className="text-base font-extrabold text-neutral-900 uppercase">
                     {condoDetails?.name || "Residencias El Ávila"}
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-neutral-500">
                     Comprobante Oficial de Pago de Nómina • RRHH
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setShowReceiptModal(false)}
-                className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition"
+                className="p-1.5 rounded-xl hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 transition"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Datos del Trabajador */}
-            <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200">
+            <div className="grid grid-cols-2 gap-4 text-xs bg-neutral-50 p-4 rounded-2xl border border-neutral-200">
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Colaborador</span>
-                <span className="font-bold text-slate-900 text-sm">{selectedReceiptItem.personName}</span>
-                <span className="text-slate-600 block">
+                <span className="text-neutral-400 block text-[10px] uppercase font-bold">Colaborador</span>
+                <span className="font-bold text-neutral-900 text-sm">{selectedReceiptItem.personName}</span>
+                <span className="text-neutral-600 block">
                   Doc: {selectedReceiptItem.personDocType}-{selectedReceiptItem.personDocNumber}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block text-[10px] uppercase font-bold">Cargo Desempeñado</span>
-                <span className="font-bold text-slate-900 text-sm">{selectedReceiptItem.position}</span>
-                <span className="text-slate-600 block">
+                <span className="text-neutral-400 block text-[10px] uppercase font-bold">Cargo Desempeñado</span>
+                <span className="font-bold text-neutral-900 text-sm">{selectedReceiptItem.position}</span>
+                <span className="text-neutral-600 block">
                   Contrato: <span className="capitalize font-semibold">{selectedReceiptItem.contractType}</span>
                 </span>
               </div>
             </div>
 
             {/* Desglose de Conceptos */}
-            <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+            <div className="border border-neutral-200 rounded-2xl overflow-hidden text-xs">
               <table className="w-full">
-                <thead className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
+                <thead className="bg-neutral-100 text-neutral-600 font-bold border-b border-neutral-200">
                   <tr>
                     <th className="py-2.5 px-4 text-left">Concepto</th>
                     <th className="py-2.5 px-4 text-right">Asignaciones</th>
                     <th className="py-2.5 px-4 text-right">Deducciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-neutral-100">
                   <tr>
-                    <td className="py-2.5 px-4 font-medium text-slate-800">
+                    <td className="py-2.5 px-4 font-medium text-neutral-800">
                       Sueldo Base Período ({selectedReceiptItem.payFrequency})
                     </td>
-                    <td className="py-2.5 px-4 text-right font-bold text-slate-900">
+                    <td className="py-2.5 px-4 text-right font-bold text-neutral-900">
                       {currencySymbol}{Number(selectedReceiptItem.baseSalary).toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-4 text-right text-slate-400">—</td>
+                    <td className="py-2.5 px-4 text-right text-neutral-400">—</td>
                   </tr>
 
                   {Number(selectedReceiptItem.advancesDiscount) > 0 && (
@@ -1289,16 +1272,16 @@ export function StaffPayrollView({
                       <td className="py-2.5 px-4 font-medium text-rose-700">
                         Amortización de Adelanto de Sueldo Programado
                       </td>
-                      <td className="py-2.5 px-4 text-right text-slate-400">—</td>
+                      <td className="py-2.5 px-4 text-right text-neutral-400">—</td>
                       <td className="py-2.5 px-4 text-right font-bold text-rose-600">
                         -{currencySymbol}{Number(selectedReceiptItem.advancesDiscount).toFixed(2)}
                       </td>
                     </tr>
                   )}
                 </tbody>
-                <tfoot className="bg-slate-50 font-bold border-t border-slate-200">
+                <tfoot className="bg-neutral-50 font-bold border-t border-neutral-200">
                   <tr>
-                    <td className="py-3 px-4 text-slate-900 text-sm">TOTAL NETO LIQUIDADO</td>
+                    <td className="py-3 px-4 text-neutral-900 text-sm">TOTAL NETO LIQUIDADO</td>
                     <td colSpan={2} className="py-3 px-4 text-right text-emerald-700 text-base font-black">
                       {currencySymbol}{Number(selectedReceiptItem.netAmount).toFixed(2)} {selectedReceiptItem.currency}
                     </td>
@@ -1309,22 +1292,22 @@ export function StaffPayrollView({
 
             {/* Firmas */}
             <div className="grid grid-cols-2 gap-8 pt-8 text-center text-xs">
-              <div className="border-t border-slate-400 pt-2">
-                <span className="font-bold text-slate-900 block">Administración del Condominio</span>
-                <span className="text-slate-500 text-[10px]">Firma y Sello Autorizado</span>
+              <div className="border-t border-neutral-400 pt-2">
+                <span className="font-bold text-neutral-900 block">Administración del Condominio</span>
+                <span className="text-neutral-500 text-[10px]">Firma y Sello Autorizado</span>
               </div>
-              <div className="border-t border-slate-400 pt-2">
-                <span className="font-bold text-slate-900 block">{selectedReceiptItem.personName}</span>
-                <span className="text-slate-500 text-[10px]">Firma Conforme del Trabajador</span>
+              <div className="border-t border-neutral-400 pt-2">
+                <span className="font-bold text-neutral-900 block">{selectedReceiptItem.personName}</span>
+                <span className="text-neutral-500 text-[10px]">Firma Conforme del Trabajador</span>
               </div>
             </div>
 
             {/* Acciones Modal */}
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 print:hidden">
+            <div className="flex justify-end gap-3 pt-4 border-t border-neutral-100 print:hidden">
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-200 transition"
+                className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-xl font-bold text-xs hover:bg-neutral-200 transition"
               >
                 Cerrar
               </button>
@@ -1343,42 +1326,42 @@ export function StaffPayrollView({
 
       {/* ================= MODAL: CONTRATO DE TRABAJO LEGAL ================= */}
       {showContractModal && contractPreviewData && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-2xl w-full shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div className="flex items-center gap-2">
                 <FileCheck className="w-5 h-5 text-sky-600" />
-                <h3 className="font-extrabold text-slate-900 text-base">
+                <h3 className="font-extrabold text-neutral-900 text-base">
                   {contractPreviewData.templateName}
                 </h3>
               </div>
               <button
                 onClick={() => setShowContractModal(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-neutral-400 hover:text-neutral-700 p-1"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="bg-slate-50 border border-slate-200 p-6 rounded-2xl whitespace-pre-wrap font-serif text-sm text-slate-800 leading-relaxed">
+            <div className="bg-neutral-50 border border-neutral-200 p-6 rounded-2xl whitespace-pre-wrap font-serif text-sm text-neutral-800 leading-relaxed">
               {contractPreviewData.bodyText}
             </div>
 
             <div className="grid grid-cols-2 gap-8 pt-6 text-center text-xs">
-              <div className="border-t border-slate-400 pt-2">
-                <span className="font-bold text-slate-900 block">Por el Condominio</span>
-                <span className="text-slate-500 text-[10px]">Representante Legal</span>
+              <div className="border-t border-neutral-400 pt-2">
+                <span className="font-bold text-neutral-900 block">Por el Condominio</span>
+                <span className="text-neutral-500 text-[10px]">Representante Legal</span>
               </div>
-              <div className="border-t border-slate-400 pt-2">
-                <span className="font-bold text-slate-900 block">{contractPreviewData.worker.personName}</span>
-                <span className="text-slate-500 text-[10px]">El Contratado / Trabajador</span>
+              <div className="border-t border-neutral-400 pt-2">
+                <span className="font-bold text-neutral-900 block">{contractPreviewData.worker.personName}</span>
+                <span className="text-neutral-500 text-[10px]">El Contratado / Trabajador</span>
               </div>
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+            <div className="flex justify-end gap-3 pt-4 border-t border-neutral-100">
               <button
                 onClick={() => setShowContractModal(false)}
-                className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-bold text-xs hover:bg-slate-200 transition"
+                className="px-4 py-2 bg-neutral-100 text-neutral-700 rounded-xl font-bold text-xs hover:bg-neutral-200 transition"
               >
                 Cerrar
               </button>
@@ -1396,19 +1379,19 @@ export function StaffPayrollView({
 
       {/* ================= MODAL: REGISTRAR TRABAJADOR ================= */}
       {showCreateStaffModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-lg w-full shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center font-bold">
                   <UserCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-base">Registrar Nuevo Colaborador</h3>
-                  <p className="text-xs text-slate-500">Añadir personal con contrato al condominio</p>
+                  <h3 className="font-bold text-neutral-900 text-base">Registrar Nuevo Colaborador</h3>
+                  <p className="text-xs text-neutral-500">Añadir personal con contrato al condominio</p>
                 </div>
               </div>
-              <button onClick={() => setShowCreateStaffModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
+              <button onClick={() => setShowCreateStaffModal(false)} className="text-neutral-400 hover:text-neutral-700 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1416,11 +1399,11 @@ export function StaffPayrollView({
             <form onSubmit={handleCreateStaff} className="space-y-4 text-xs">
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Tipo Doc.</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Tipo Doc.</label>
                   <select
                     value={staffForm.personDocType}
                     onChange={(e) => setStaffForm({ ...staffForm, personDocType: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                   >
                     <option value="V">V (Venezolano)</option>
                     <option value="E">E (Extranjero)</option>
@@ -1430,49 +1413,49 @@ export function StaffPayrollView({
                 </div>
 
                 <div className="col-span-2">
-                  <label className="block font-semibold text-slate-700 mb-1">Cédula o RIF</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Cédula o RIF</label>
                   <input
                     type="text"
                     required
                     placeholder="ej: 14285910"
                     value={staffForm.personDocNumber}
                     onChange={(e) => setStaffForm({ ...staffForm, personDocNumber: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-medium text-neutral-800"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Nombre Completo o Razón Social</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Nombre Completo o Razón Social</label>
                 <input
                   type="text"
                   required
                   placeholder="ej: Juan Alberto Pérez"
                   value={staffForm.personFullName}
                   onChange={(e) => setStaffForm({ ...staffForm, personFullName: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Cargo / Puesto</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Cargo / Puesto</label>
                   <input
                     type="text"
                     required
                     placeholder="ej: Conserje, Vigilante"
                     value={staffForm.position}
                     onChange={(e) => setStaffForm({ ...staffForm, position: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Modalidad de Contrato</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Modalidad de Contrato</label>
                   <select
                     value={staffForm.contractType}
                     onChange={(e) => setStaffForm({ ...staffForm, contractType: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                   >
                     <option value="individual">Individual (Particular con C.I.)</option>
                     <option value="company">Empresa (Seguridad con RIF)</option>
@@ -1483,23 +1466,23 @@ export function StaffPayrollView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Sueldo / Honorario ({currencySymbol})</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Sueldo / Honorario ({currencySymbol})</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={staffForm.salary}
                     onChange={(e) => setStaffForm({ ...staffForm, salary: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-black text-slate-900"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-black text-neutral-900"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Periodicidad de Pago</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Periodicidad de Pago</label>
                   <select
                     value={staffForm.payFrequency}
                     onChange={(e) => setStaffForm({ ...staffForm, payFrequency: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-medium text-neutral-800"
                   >
                     <option value="biweekly">Quincenal</option>
                     <option value="monthly">Mensual</option>
@@ -1510,44 +1493,44 @@ export function StaffPayrollView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Banco</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Banco</label>
                   <input
                     type="text"
                     placeholder="ej: Banesco, Mercantil"
                     value={staffForm.bankName}
                     onChange={(e) => setStaffForm({ ...staffForm, bankName: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Número de Cuenta</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Número de Cuenta</label>
                   <input
                     type="text"
                     placeholder="0105-0000-00-0000000000"
                     value={staffForm.bankAccount}
                     onChange={(e) => setStaffForm({ ...staffForm, bankAccount: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-mono text-neutral-800"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Documento Adjunto (URL de Cédula o RIF)</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Documento Adjunto (URL de Cédula o RIF)</label>
                 <input
                   type="text"
                   placeholder="https://minio.../cedula.pdf"
                   value={staffForm.documentUrl}
                   onChange={(e) => setStaffForm({ ...staffForm, documentUrl: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-mono text-[11px]"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800 font-mono text-[11px]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateStaffModal(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-medium"
+                  className="px-4 py-2 text-neutral-600 hover:bg-neutral-100 rounded-xl font-medium"
                 >
                   Cancelar
                 </button>
@@ -1565,26 +1548,26 @@ export function StaffPayrollView({
 
       {/* ================= MODAL: SOLICITAR ADELANTO ================= */}
       {showCreateAdvanceModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div className="flex items-center gap-2">
                 <CreditCard className="w-5 h-5 text-amber-600" />
-                <h3 className="font-bold text-slate-900 text-base">Solicitar Adelanto de Sueldo</h3>
+                <h3 className="font-bold text-neutral-900 text-base">Solicitar Adelanto de Sueldo</h3>
               </div>
-              <button onClick={() => setShowCreateAdvanceModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
+              <button onClick={() => setShowCreateAdvanceModal(false)} className="text-neutral-400 hover:text-neutral-700 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCreateAdvance} className="space-y-4 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Seleccionar Trabajador</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Seleccionar Trabajador</label>
                 <select
                   required
                   value={advanceForm.staffId}
                   onChange={(e) => setAdvanceForm({ ...advanceForm, staffId: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                 >
                   <option value="">-- Elige un colaborador --</option>
                   {staffList
@@ -1599,23 +1582,23 @@ export function StaffPayrollView({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Monto Adelanto ({currencySymbol})</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Monto Adelanto ({currencySymbol})</label>
                   <input
                     type="number"
                     step="0.01"
                     required
                     value={advanceForm.amount}
                     onChange={(e) => setAdvanceForm({ ...advanceForm, amount: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-900"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Cuotas de Descuento</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Cuotas de Descuento</label>
                   <select
                     value={advanceForm.installments}
                     onChange={(e) => setAdvanceForm({ ...advanceForm, installments: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                   >
                     <option value={1}>1 cuota (próxima nómina)</option>
                     <option value={2}>2 cuotas</option>
@@ -1626,21 +1609,21 @@ export function StaffPayrollView({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Motivo / Justificación</label>
+                <label className="block font-semibold text-neutral-700 mb-1">Motivo / Justificación</label>
                 <textarea
                   rows={2}
                   placeholder="ej: Emergencia médica familiar, útiles escolares..."
                   value={advanceForm.reason}
                   onChange={(e) => setAdvanceForm({ ...advanceForm, reason: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-slate-800"
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-neutral-800"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreateAdvanceModal(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-medium"
+                  className="px-4 py-2 text-neutral-600 hover:bg-neutral-100 rounded-xl font-medium"
                 >
                   Cancelar
                 </button>
@@ -1658,14 +1641,14 @@ export function StaffPayrollView({
 
       {/* ================= MODAL: CREAR PERÍODO DE NÓMINA ================= */}
       {showCreatePeriodModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
+        <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div className="flex items-center gap-2">
                 <CalendarCheck2 className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-base">Crear Período de Nómina</h3>
+                <h3 className="font-bold text-neutral-900 text-base">Crear Período de Nómina</h3>
               </div>
-              <button onClick={() => setShowCreatePeriodModal(false)} className="text-slate-400 hover:text-slate-700 p-1">
+              <button onClick={() => setShowCreatePeriodModal(false)} className="text-neutral-400 hover:text-neutral-700 p-1">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1673,24 +1656,24 @@ export function StaffPayrollView({
             <form onSubmit={handleCreatePeriod} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Fecha de Inicio</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Fecha de Inicio</label>
                   <input
                     type="date"
                     required
                     value={periodForm.startDate}
                     onChange={(e) => setPeriodForm({ ...periodForm, startDate: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Fecha de Fin</label>
+                  <label className="block font-semibold text-neutral-700 mb-1">Fecha de Fin</label>
                   <input
                     type="date"
                     required
                     value={periodForm.endDate}
                     onChange={(e) => setPeriodForm({ ...periodForm, endDate: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl font-bold text-neutral-800"
                   />
                 </div>
               </div>
@@ -1702,11 +1685,11 @@ export function StaffPayrollView({
                 </p>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex justify-end gap-2 pt-2 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setShowCreatePeriodModal(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-medium"
+                  className="px-4 py-2 text-neutral-600 hover:bg-neutral-100 rounded-xl font-medium"
                 >
                   Cancelar
                 </button>

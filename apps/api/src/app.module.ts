@@ -1,8 +1,9 @@
 import { Module } from "@nestjs/common";
-import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
+import { ConfigModule } from "@nestjs/config";
 import { DatabaseModule } from "./common/database/database.module";
 import { SecurityModule } from "./common/security/security.module";
+import { ExchangeRateModule } from "./common/currency/exchange-rate.module";
 import { HealthModule } from "./modules/health/health.module";
 import { IdentityModule } from "./modules/identity/identity.module";
 import { CondominiumsModule } from "./modules/condominiums/condominiums.module";
@@ -22,6 +23,7 @@ import { PermissionsGuard } from "./common/guards/permissions.guard";
     }),
     DatabaseModule,
     SecurityModule,
+    ExchangeRateModule,
     HealthModule,
     IdentityModule,
     CondominiumsModule,

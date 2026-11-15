@@ -73,17 +73,47 @@ export const checkEmailResponseSchema = z.object({
 
 export type CheckEmailResponse = z.infer<typeof checkEmailResponseSchema>;
 
-export const registerCondominiumRequestSchema = z.object({
-  adminEmail: z.string().email(),
-  adminPassword: z.string().min(8),
-  adminFullName: z.string().min(2),
-  adminPhone: z.string().optional().nullable(),
-  condoName: z.string().min(2).max(255),
-  condoCode: z.string().min(2).max(50),
-  condoType: z.enum(["buildings", "houses"]).default("buildings"),
-  condoAddress: z.string().default(""),
-  baseCurrency: z.string().default("USD"),
-});
+export const registerCondominiumRequestSchema = z.preprocess(
+  (val: any) => {
+    if (val && typeof val === "object") {
+      const admin = val.admin || {};
+      const condo = val.condominium || {};
+      const hasCondoData = Boolean(
+        val.condoName ||
+        condo.name ||
+        val.createCondo === true ||
+        (val.createCondo !== false && (val.condoName || condo.name))
+      );
+      return {
+        adminEmail: val.adminEmail ?? admin.email,
+        adminPassword: val.adminPassword ?? admin.password,
+        adminFullName: val.adminFullName ?? admin.fullName,
+        adminPhone: val.adminPhone ?? admin.phone,
+        tenantName: val.tenantName ?? val.adminTenantName ?? admin.tenantName,
+        createCondo: val.createCondo !== undefined ? Boolean(val.createCondo) : hasCondoData,
+        condoName: val.condoName ?? condo.name,
+        condoCode: val.condoCode ?? condo.code,
+        condoType: val.condoType ?? condo.type ?? "buildings",
+        condoAddress: val.condoAddress ?? condo.address ?? "",
+        baseCurrency: val.baseCurrency ?? condo.currency ?? condo.baseCurrency ?? "USD",
+      };
+    }
+    return val;
+  },
+  z.object({
+    adminEmail: z.string().email(),
+    adminPassword: z.string().min(8),
+    adminFullName: z.string().min(2),
+    adminPhone: z.string().optional().nullable(),
+    tenantName: z.string().optional().nullable(),
+    createCondo: z.boolean().optional().default(false),
+    condoName: z.string().min(2).max(255).optional().nullable(),
+    condoCode: z.string().max(50).optional().nullable(),
+    condoType: z.enum(["buildings", "houses"]).optional().default("buildings"),
+    condoAddress: z.string().optional().default(""),
+    baseCurrency: z.string().optional().default("USD"),
+  })
+);
 
 export type RegisterCondominiumRequest = z.infer<typeof registerCondominiumRequestSchema>;
 
@@ -99,3 +129,55 @@ export const registerResidentRequestSchema = z.object({
 });
 
 export type RegisterResidentRequest = z.infer<typeof registerResidentRequestSchema>;
+
+export const forgotPasswordRequestSchema = z.object({
+  email: z.string().email("Correo electrónico inválido"),
+});
+
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+
+export const forgotPasswordResponseSchema = z.object({
+  message: z.string(),
+  email: z.string().email(),
+  expiresAt: z.string(),
+  expiresInSeconds: z.number(),
+});
+
+export type ForgotPasswordResponse = z.infer<typeof forgotPasswordResponseSchema>;
+
+export const verifyResetCodeRequestSchema = z.object({
+  email: z.string().email("Correo electrónico inválido"),
+  code: z
+    .string()
+    .trim()
+    .length(8, "El código de recuperación debe tener exactamente 8 caracteres"),
+});
+
+export type VerifyResetCodeRequest = z.infer<typeof verifyResetCodeRequestSchema>;
+
+export const verifyResetCodeResponseSchema = z.object({
+  valid: z.boolean(),
+  expiresAt: z.string(),
+  remainingSeconds: z.number(),
+});
+
+export type VerifyResetCodeResponse = z.infer<typeof verifyResetCodeResponseSchema>;
+
+export const resetPasswordRequestSchema = z.object({
+  email: z.string().email("Correo electrónico inválido"),
+  code: z
+    .string()
+    .trim()
+    .length(8, "El código de recuperación debe tener exactamente 8 caracteres"),
+  newPassword: z
+    .string()
+    .min(8, "La nueva contraseña debe tener al menos 8 caracteres"),
+});
+
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+export const resetPasswordResponseSchema = z.object({
+  message: z.string(),
+});
+
+export type ResetPasswordResponse = z.infer<typeof resetPasswordResponseSchema>;

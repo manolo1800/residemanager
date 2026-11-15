@@ -47,6 +47,7 @@ last_updated: 2026-10-12
 | Excel | ExcelJS | Exportación |
 | MinIO |
 | Push | firebase-admin | FCM |
+| Email | resend | Envío de correos transaccionales y recuperación de contraseña |
 | WhatsApp | @whiskeysockets/baileys | No oficial |
 | Fechas | Luxon | Timezone-safe |
 

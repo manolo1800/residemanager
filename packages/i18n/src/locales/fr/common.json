@@ -26,5 +26,42 @@
     "success": "Opération effectuée avec succès.",
     "error": "Une erreur inattendue est survenue.",
     "notFound": "Élément non trouvé."
+  },
+  "reports": {
+    "title": "Rapports et Finances",
+    "unitStatement": "Relevé de Compte",
+    "morosity": "Impayés et Retards",
+    "incomeExpenses": "Revenus vs Dépenses",
+    "budget": "Budget vs Réalisé",
+    "reconciliation": "Rapprochement et Écarts",
+    "supplierPayables": "Comptes Fournisseurs",
+    "pendingData": "Paiements Données en Attente",
+    "exportExcel": "Exporter Excel",
+    "exportPdf": "Exporter PDF",
+    "exportCsv": "Exporter CSV",
+    "totalDebtors": "Total Débiteurs",
+    "totalDebt": "Dette Totale",
+    "netBalance": "Solde Net",
+    "aging": "Âge des Dettes"
+  },
+  "passwordRecovery": {
+    "title": "Récupération de Mot de Passe",
+    "forgotLink": "Mot de passe oublié ?",
+    "sendCode": "Envoyer le Code à 8 Caractères",
+    "resendCode": "Renvoyer le code",
+    "codeLabel": "Code de Vérification (8 caractères)",
+    "remainingTime": "Temps de validité restant",
+    "validityInfo": "Validité totale du jeton : 15 minutes",
+    "expired": "Le code a expiré",
+    "newPassword": "Nouveau Mot de Passe",
+    "confirmPassword": "Confirmer le Nouveau Mot de Passe",
+    "resetButton": "Réinitialiser le Mot de Passe"
+  },
+  "currencyExchange": {
+    "syncRate": "Synchroniser USD/VES (API)",
+    "syncSuccess": "Taux de change USD/VES synchronisé avec succès",
+    "syncError": "Erreur lors de la synchronisation du taux de change",
+    "liveRate": "Taux en Direct",
+    "sourceApi": "API USD/VES"
   }
 }

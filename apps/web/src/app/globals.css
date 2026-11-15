@@ -1,118 +1,317 @@
+@import url('https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=Montserrat:wght@500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --color-primary: #2E6DA4;
-  --color-primary-hover: #245580;
-  --color-primary-active: #1D4667;
-  --color-sidebar: #64748B;
-  --color-background: #F1F5F9;
+  --font-instrument: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: var(--font-montserrat), 'Montserrat', system-ui, sans-serif;
+  --font-newsreader: 'Newsreader', Georgia, serif;
+
+  /* Luxury Obsidian, White & Gold PropTech Palette */
+  --hb-navy: #121215;
+  --hb-navy-deep: #1A1A1F;
+  --hb-navy-card: #1F1F25;
+  --hb-blue: #C9A227;
+  --hb-blue-500: #D4AF37;
+  --hb-blue-400: #E5C158;
+  --hb-blue-300: #F0D47A;
+  --hb-blue-100: #F3E7C3;
+  --hb-blue-50: #FBF6E6;
+  --hb-sky: #FAF9F6;
+  --hb-green: #22C55E;
+  --hb-emerald: #3FC07A;
+
+  --color-primary: #C9A227;
+  --color-primary-hover: #B08D1E;
+  --color-sidebar: #121215;
+  --color-background: #FFFFFF;
   --color-surface: #FFFFFF;
-  --color-surface-alt: #F8FAFC;
-  --color-text: #0F172A;
-  --color-text-muted: #475569;
-  --color-border: #E2E8F0;
+  --color-surface-alt: #FAF9F6;
+  --color-text: #121215;
+  --color-text-muted: #52525B;
+  --color-border: #E8E4D9;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-hb: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
   color: var(--color-text);
   background: var(--color-background);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-instrument);
   min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.font-heading {
+  font-family: var(--font-heading);
+}
+
+/* Accessible visible focus states */
+*:focus-visible {
+  outline: 2px solid #C9A227 !important;
+  outline-offset: 2px !important;
+}
+
+/* ==========================================================================
+   SKILL: beautiful-shadows
+   Layered neutral & navy elevation tokens
+   ========================================================================== */
+.shadow-beautiful-sm {
+  box-shadow:
+    0px 2px 3px -1px rgba(18, 18, 21, 0.08),
+    0px 1px 0px 0px rgba(18, 18, 21, 0.02),
+    0px 0px 0px 1px rgba(18, 18, 21, 0.07);
+}
+
+.shadow-beautiful-md {
+  box-shadow:
+    0px 0px 0px 1px rgba(18, 18, 21, 0.06),
+    0px 1px 1px -0.5px rgba(18, 18, 21, 0.05),
+    0px 3px 3px -1.5px rgba(18, 18, 21, 0.05),
+    0px 6px 6px -3px rgba(18, 18, 21, 0.05),
+    0px 12px 12px -6px rgba(18, 18, 21, 0.06),
+    0px 24px 24px -12px rgba(18, 18, 21, 0.06);
+}
+
+.shadow-beautiful-lg {
+  box-shadow:
+    0 2.8px 2.2px rgba(18, 18, 21, 0.034),
+    0 6.7px 5.3px rgba(18, 18, 21, 0.048),
+    0 12.5px 10px rgba(18, 18, 21, 0.06),
+    0 22.3px 17.9px rgba(18, 18, 21, 0.072),
+    0 41.8px 33.4px rgba(18, 18, 21, 0.086),
+    0 100px 80px rgba(18, 18, 21, 0.14);
+}
+
+/* ==========================================================================
+   SKILL: glass-dark-ui & css-border-gradient
+   Frosted dark navy surfaces with masked gradient borders
+   ========================================================================== */
+.hb-glass-dark {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  background-color: rgba(18, 18, 21, 0.78);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    0 25px 50px -12px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(212, 175, 55, 0.18);
+}
+
+.hb-glass-light {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(232, 228, 217, 0.9);
+  box-shadow:
+    0 20px 45px -15px rgba(18, 18, 21, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.hb-border-gradient {
+  position: relative;
+}
+
+.hb-border-gradient::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(229, 193, 88, 0.45) 45%,
+    rgba(201, 162, 39, 0.28) 75%,
+    rgba(255, 255, 255, 0.08) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   SKILL: css-alpha-masking & marquee-loop
+   Horizontal edge fades and continuous infinite marquee
+   ========================================================================== */
+.hb-alpha-mask-x {
+  mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+}
+
+@keyframes hbMarquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-hb-marquee {
+  display: flex;
+  width: max-content;
+  animation: hbMarquee 34s linear infinite;
+}
+
+.animate-hb-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ==========================================================================
+   SKILL: animation-systems & staggered-word-reveal
+   Product-grade keyframes and motion controls
+   ========================================================================== */
+@keyframes hbFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -9px, 0);
+  }
+}
+
+@keyframes hbFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes hbScanline {
+  0%, 100% {
+    top: 8%;
+    opacity: 0.85;
+  }
+  50% {
+    top: 86%;
+    opacity: 1;
+  }
+}
+
+@keyframes hbPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+@keyframes hbShine {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-hb-float {
+  animation: hbFloat 6s ease-in-out infinite;
+}
+
+.animate-hb-float-delayed {
+  animation: hbFloatSlow 7s ease-in-out 1.2s infinite;
+}
+
+.animate-hb-scan {
+  animation: hbScanline 2.6s ease-in-out infinite;
+}
+
+.hb-text-shine {
+  background: linear-gradient(90deg, #F0D47A 0%, #FFFFFF 35%, #D4AF37 70%, #F0D47A 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: hbShine 8s ease infinite;
+}
+
+.hb-text-gradient-blue {
+  background: linear-gradient(90deg, #C9A227 0%, #E5C158 50%, #9E7B16 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Pause animations state & Reduced Motion */
+html[data-motion="paused"] *,
+html[data-motion="paused"] *::before,
+html[data-motion="paused"] *::after {
+  animation-play-state: paused !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ==========================================================================
    Modern Minimalist Scrollbar Styles
-   - Barra gris claro difuminada y suave tipo píldora
-   - Sin flechas ni botones toscos
-   - Pistas transparentes sin bordes blancos
    ========================================================================== */
-
-/* Firefox standard */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(203, 213, 225, 0.45) transparent;
+  scrollbar-color: rgba(229, 193, 88, 0.45) transparent;
 }
 
-/* Chrome, Edge, Safari, Opera (WebKit / Blink) */
 *::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-/* Eliminar botones y flechas tradicionales */
 *::-webkit-scrollbar-button {
   display: none !important;
   width: 0 !important;
   height: 0 !important;
 }
 
-/* Track completamente transparente, sin bordes */
 *::-webkit-scrollbar-track {
   background: transparent !important;
   border: none !important;
 }
 
-/* Barra (Thumb) gris claro difuminada / translúcida y redondeada */
 *::-webkit-scrollbar-thumb {
-  background-color: rgba(203, 213, 225, 0.45);
+  background-color: rgba(229, 193, 88, 0.45);
   border-radius: 9999px;
   border: none !important;
   background-clip: padding-box;
   transition: background-color 0.2s ease;
 }
 
-/* Hover sutil sobre el thumb */
 *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(148, 163, 184, 0.7);
+  background-color: rgba(201, 162, 39, 0.75);
 }
 
-*::-webkit-scrollbar-thumb:active {
-  background-color: rgba(100, 116, 139, 0.9);
-}
-
-/* Esquinas de intersección de scroll */
-*::-webkit-scrollbar-corner {
-  background: transparent !important;
-}
-
-/* ==========================================================================
-   Clase de scrollbar moderna para Sidebar y Contenedores Tematizados
-   ========================================================================== */
 .custom-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
 }
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-button {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent !important;
-  border: none !important;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: rgba(255, 255, 255, 0.3);
-  border-radius: 9999px;
-  border: none !important;
-  transition: background-color 0.2s ease;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(255, 255, 255, 0.6);
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:active {
-  background-color: rgba(255, 255, 255, 0.85);
-}
-

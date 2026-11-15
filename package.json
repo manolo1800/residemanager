@@ -12,6 +12,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "test:load": "docker run --rm -i --network=host -v $(pwd)/test/load:/load grafana/k6 run /load/k6-stress-suite.js",
     "clean": "turbo run clean"
   },
   "devDependencies": {

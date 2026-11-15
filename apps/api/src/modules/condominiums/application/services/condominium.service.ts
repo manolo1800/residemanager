@@ -37,17 +37,48 @@ export class CondominiumService {
     return condo;
   }
 
+  async generateUniqueCondoCode(name: string, tenantId: string): Promise<string> {
+    const cleanName = (name || "CONDO")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, 25) || "CONDO";
+
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const dd = String(now.getDate()).padStart(2, "0");
+    const dateStr = `${yyyy}${mm}${dd}`;
+
+    const baseCode = `RES-${cleanName}${dateStr}`;
+    let candidate = baseCode;
+    let counter = 1;
+
+    while (await this.condoRepo.findByCode(candidate, tenantId)) {
+      candidate = `${baseCode}-${String(counter).padStart(2, "0")}`;
+      counter++;
+    }
+
+    return candidate;
+  }
+
   async createCondominium(dto: CreateCondominiumRequest) {
     const ctx = RequestContextStore.getOrThrow();
 
-    const existing = await this.condoRepo.findByCode(dto.code, ctx.tenantId);
-    if (existing) {
-      throw new BadRequestException(`El código '${dto.code}' ya existe en esta administradora`);
+    let code = (dto.code || "").toUpperCase().trim();
+    if (!code) {
+      code = await this.generateUniqueCondoCode(dto.name, ctx.tenantId);
+    } else {
+      const existing = await this.condoRepo.findByCode(code, ctx.tenantId);
+      if (existing) {
+        code = await this.generateUniqueCondoCode(dto.name, ctx.tenantId);
+      }
     }
 
     const created = await this.condoRepo.create({
       tenantId: ctx.tenantId,
-      code: dto.code.toUpperCase().trim(),
+      code,
       name: dto.name,
       type: dto.type,
       address: dto.address,

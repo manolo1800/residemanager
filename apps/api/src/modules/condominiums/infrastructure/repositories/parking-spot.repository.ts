@@ -87,6 +87,11 @@ export class ParkingSpotRepository {
     return inserted;
   }
 
+  async createMany(dataList: (typeof parkingSpots.$inferInsert)[]) {
+    if (dataList.length === 0) return [];
+    return this.dbService.db.insert(parkingSpots).values(dataList).returning();
+  }
+
   async update(
     id: string,
     condominiumId: string,

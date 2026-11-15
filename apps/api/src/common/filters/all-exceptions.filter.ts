@@ -31,6 +31,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const res = exception.getResponse();
       message = typeof res === "string" ? res : (res as any).message || message;
       details = typeof res === "object" ? (res as any).details : undefined;
+    } else if (exception && typeof (exception as any).statusCode === "number") {
+      status = (exception as any).statusCode;
+      message = (exception as any).message || message;
     } else if (exception instanceof Error) {
       message = exception.message;
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);

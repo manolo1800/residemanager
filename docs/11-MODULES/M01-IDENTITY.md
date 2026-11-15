@@ -26,6 +26,7 @@ Gestiona identidad, autenticación, autorización, sesiones, tenants, roles y pe
 | UserTenantRole | Rol de usuario en un tenant | `user_tenant_roles` |
 | UserCondominiumAccess | Rol de usuario en un condominio | `user_condominium_access` |
 | Session | Sesión activa con refresh token | `sessions` |
+| PasswordResetToken | Código de recuperación de 8 caracteres (15 min TTL) | `auth.password_reset_tokens` |
 
 ## 3. Requerimientos funcionales
 
@@ -53,6 +54,10 @@ Gestiona identidad, autenticación, autorización, sesiones, tenants, roles y pe
 | GET | `/api/v1/auth/check-email` | público | Verifica si un correo ya existe en el sistema |
 | POST | `/api/v1/auth/register-condominium` | público | Alta de administrador principal y creación de su condominio |
 | POST | `/api/v1/auth/login` | público | Login |
+| POST | `/api/v1/auth/forgot-password` | público | Envía código de recuperación de 8 caracteres por correo (Resend, válido 15 min) |
+| POST | `/api/v1/auth/resend-reset-code` | público | Reenvía un nuevo código de recuperación de 8 caracteres y reinicia validez de 15 min |
+| POST | `/api/v1/auth/verify-reset-code` | público | Verifica validez y tiempo restante del código de 8 caracteres |
+| POST | `/api/v1/auth/reset-password` | público | Restablece la contraseña validando el código de 8 caracteres y revoca sesiones |
 | POST | `/api/v1/auth/refresh` | público | Refresh de token |
 | POST | `/api/v1/auth/logout` | `identity:session.revoke` | Logout |
 | GET | `/api/v1/auth/me` | autenticado | Perfil actual |

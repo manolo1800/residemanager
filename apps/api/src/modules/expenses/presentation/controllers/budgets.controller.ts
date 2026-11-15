@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { ExpenseService } from "../../application/services/expense.service";
 import { RequirePermission } from "../../../../common/decorators/permissions.decorator";
@@ -39,11 +39,34 @@ export class BudgetsController {
     return this.expenseService.createBudget(validated);
   }
 
+  @Post("copy")
+  @RequirePermission("expenses:budget.create")
+  @ApiOperation({ summary: "Copy budgets from one period to another" })
+  async copyBudgets(
+    @Body() body: { condominiumId: string; fromPeriod: string; toPeriod: string }
+  ) {
+    if (!body?.condominiumId || !body?.fromPeriod || !body?.toPeriod) {
+      throw new BadRequestException("condominiumId, fromPeriod y toPeriod son requeridos");
+    }
+    return this.expenseService.copyBudgetsFromPeriod(
+      body.condominiumId,
+      body.fromPeriod,
+      body.toPeriod
+    );
+  }
+
   @Patch(":id")
   @RequirePermission("expenses:budget.update")
   @ApiOperation({ summary: "Update monthly budget amount or threshold" })
   async updateBudget(@Param("id") id: string, @Body() body: any) {
     const validated = updateBudgetSchema.parse(body);
     return this.expenseService.updateBudget(id, validated);
+  }
+
+  @Delete(":id")
+  @RequirePermission("expenses:budget.update")
+  @ApiOperation({ summary: "Delete monthly budget" })
+  async deleteBudget(@Param("id") id: string) {
+    return this.expenseService.deleteBudget(id);
   }
 }

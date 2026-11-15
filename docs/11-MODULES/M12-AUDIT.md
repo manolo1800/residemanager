@@ -88,9 +88,9 @@ No aplica. Los logs son inmutables.
 
 ## 12. Criterios de aceptación
 
-- [ ] Toda mutación de negocio genera log.
-- [ ] Login/logout generan log.
-- [ ] Intentos 403 generan log.
-- [ ] Logs no se pueden editar ni eliminar.
-- [ ] Consulta filtra por tenant (nunca cruza).
-- [ ] PII enmascarada.
+- [x] Toda mutación de negocio genera log.
+- [x] Login/logout generan log.
+- [x] Intentos 403 generan log.
+- [x] Logs no se pueden editar ni eliminar.
+- [x] Consulta filtra por tenant (nunca cruza).
+- [x] PII enmascarada.

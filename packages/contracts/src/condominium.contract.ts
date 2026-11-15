@@ -12,7 +12,7 @@ export type MoraType = z.infer<typeof moraTypeSchema>;
 
 export const createCondominiumRequestSchema = z.object({
   name: z.string().min(2).max(255),
-  code: z.string().min(2).max(50),
+  code: z.string().max(50).optional().nullable(),
   type: condominiumTypeSchema.default("buildings"),
   address: z.string().default(""),
   country: z.string().length(2).default("VE"),
@@ -117,3 +117,28 @@ export const condominiumResponseSchema = z.object({
 });
 
 export type CondominiumResponse = z.infer<typeof condominiumResponseSchema>;
+
+/**
+ * Genera el código único estándar de condominio:
+ * Nomenclatura: RES- + NOMBRE_CONDOMINIO (sanitizado) + INCREMENTAL (YYYYMMDD)
+ * Ejemplo: RES-GUAICAIPURO20261022
+ */
+export function generateCondominiumCode(name: string, date: Date = new Date()): string {
+  const cleanName = (name || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 25);
+
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  const dateStr = `${yyyy}${mm}${dd}`;
+
+  if (!cleanName) {
+    return "";
+  }
+  return `RES-${cleanName}${dateStr}`;
+}
+

@@ -5,8 +5,12 @@ import { PaymentService } from "./application/services/payment.service";
 export class PaymentsFacade {
   constructor(private readonly paymentService: PaymentService) {}
 
-  async listPayments(condominiumId: string) {
-    return this.paymentService.listPayments(condominiumId);
+  async listPayments(condominiumId: string, filters?: any) {
+    return this.paymentService.listPayments(condominiumId, filters);
+  }
+
+  async getPendingDataPayments(condominiumId: string) {
+    return this.paymentService.getPendingDataPayments(condominiumId);
   }
 
   async getPaymentById(id: string) {

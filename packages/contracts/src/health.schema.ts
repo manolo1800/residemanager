@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const healthCheckResponseSchema = z.object({
-  status: z.literal("ok"),
+  status: z.enum(["ok", "degraded", "error"]),
   timestamp: z.string(),
   uptime: z.number(),
   version: z.string(),
