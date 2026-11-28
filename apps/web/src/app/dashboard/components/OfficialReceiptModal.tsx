@@ -16,11 +16,18 @@ import {
   FileCheck,
 } from "lucide-react";
 
+import {
+  CondoCurrencyConfig,
+  resolveCondoCurrencyConfig,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
+
 interface OfficialReceiptModalProps {
   isOpen: boolean;
   onClose: () => void;
   receiptData: any;
   currencySymbol?: string;
+  currencyConfig?: CondoCurrencyConfig;
 }
 
 export function OfficialReceiptModal({
@@ -28,12 +35,22 @@ export function OfficialReceiptModal({
   onClose,
   receiptData,
   currencySymbol = "$",
+  currencyConfig,
 }: OfficialReceiptModalProps) {
   const printRef = useRef<HTMLDivElement>(null);
 
   if (!isOpen || !receiptData) return null;
 
   const { receiptNumber, issuedAt, condominium, payment, allocations } = receiptData;
+
+  const resolvedConfig =
+    currencyConfig ||
+    resolveCondoCurrencyConfig(condominium, Number(payment?.exchangeRate || 1));
+  const effectiveConfig: CondoCurrencyConfig =
+    payment?.exchangeRate && Number(payment.exchangeRate) > 0 && resolvedConfig.hasForeignCurrency
+      ? { ...resolvedConfig, exchangeRate: Number(payment.exchangeRate) }
+      : resolvedConfig;
+  const paymentCurrency = payment?.currency || effectiveConfig.localCurrencyCode;
 
   const handlePrint = () => {
     window.print();
@@ -201,12 +218,21 @@ export function OfficialReceiptModal({
                           <span className="block text-[10px] text-neutral-400">Cuota condominio regular</span>
                         </td>
                         <td className="px-3.5 py-2 text-neutral-500">
-                          {currencySymbol}
-                          {alloc.chargeTotalAmount ? parseFloat(alloc.chargeTotalAmount).toFixed(2) : "0.00"}
+                          <DualCurrencyAmount
+                            amount={alloc.chargeTotalAmount || 0}
+                            sourceCurrency={alloc.currency || paymentCurrency}
+                            config={effectiveConfig}
+                            secondaryClassName="text-[10px] font-mono text-neutral-400"
+                          />
                         </td>
                         <td className="px-3.5 py-2 text-right font-black text-neutral-900">
-                          {currencySymbol}
-                          {parseFloat(alloc.amountApplied).toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={alloc.amountApplied || 0}
+                            sourceCurrency={alloc.currency || paymentCurrency}
+                            config={effectiveConfig}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                          />
                         </td>
                       </tr>
                     ))
@@ -224,8 +250,14 @@ export function OfficialReceiptModal({
                       Total Abonado:
                     </td>
                     <td className="px-3.5 py-2.5 text-right text-base text-emerald-700">
-                      {currencySymbol}
-                      {parseFloat(payment?.amount || "0").toFixed(2)} {payment?.currency}
+                      <DualCurrencyAmount
+                        amount={payment?.amount || 0}
+                        sourceCurrency={paymentCurrency}
+                        config={effectiveConfig}
+                        align="right"
+                        showCode
+                        secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+                      />
                     </td>
                   </tr>
                 </tfoot>

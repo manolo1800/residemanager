@@ -29,6 +29,11 @@ import {
   Hash,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import {
+  convertCurrencyAmount,
+  resolveCondoCurrencyConfig,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 import { OfficialReceiptModal } from "./OfficialReceiptModal";
 
 interface PaymentsManagementViewProps {
@@ -36,6 +41,8 @@ interface PaymentsManagementViewProps {
   units: any[];
   currentUser: any;
   notify: (msg: string, isError?: boolean) => void;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
 export function PaymentsManagementView({
@@ -43,7 +50,13 @@ export function PaymentsManagementView({
   units,
   currentUser,
   notify,
+  exchangeRate = 1,
+  currencyMode = "local",
 }: PaymentsManagementViewProps) {
+  const currencyConfig = React.useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
   const [activeTab, setActiveTab] = useState<
     "all" | "pending" | "pending_data" | "approved" | "rejected"
   >("all");
@@ -466,10 +479,13 @@ export function PaymentsManagementView({
     return true;
   });
 
-  // KPI Calculations
+  // KPI Calculations (normalized to local currency so mixed-currency payments sum accurately)
   const totalApprovedAmount = paymentsList
     .filter((p) => p.status === "approved" || p.status === "approved_pending_data")
-    .reduce((acc, p) => acc + parseFloat(p.amount || "0"), 0);
+    .reduce((acc, p) => {
+      const { local } = convertCurrencyAmount(p.amount, p.currency, currencyConfig);
+      return acc + local;
+    }, 0);
 
   const pendingApprovalCount = paymentsList.filter((p) => p.status === "pending").length;
   const pendingDataCount = paymentsList.filter(
@@ -525,7 +541,14 @@ export function PaymentsManagementView({
             <DollarSign className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-neutral-900">
-            ${totalApprovedAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <DualCurrencyAmount
+              amount={totalApprovedAmount}
+              sourceCurrency={currencyConfig.localCurrencyCode}
+              config={currencyConfig}
+              primary={currencyMode}
+              primaryClassName="text-2xl font-black text-neutral-900"
+              secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+            />
           </div>
           <p className="text-[11px] text-neutral-400 font-medium">
             {approvedCount + pendingDataCount} pagos procesados
@@ -756,9 +779,19 @@ export function PaymentsManagementView({
                       {/* Monto */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5">
-                          <span className="font-extrabold text-neutral-900 text-sm block">
-                            ${parseFloat(p.amount).toFixed(2)} {p.currency}
-                          </span>
+                          <DualCurrencyAmount
+                            amount={p.amount}
+                            sourceCurrency={p.currency}
+                            config={
+                              p.exchangeRate && Number(p.exchangeRate) > 0 && currencyConfig.hasForeignCurrency
+                                ? { ...currencyConfig, exchangeRate: Number(p.exchangeRate) }
+                                : currencyConfig
+                            }
+                            primary={currencyMode}
+                            showCode
+                            primaryClassName="font-extrabold text-neutral-900 text-sm"
+                            secondaryClassName="text-[11px] font-mono text-neutral-500 font-normal"
+                          />
                           {p.exchangeRate && (
                             <span className="text-[10px] text-neutral-400 block">
                               Tasa: {p.exchangeRate}
@@ -983,9 +1016,15 @@ export function PaymentsManagementView({
                               />
                               <span className="font-bold">Período {ch.period}</span>
                             </div>
-                            <span className="font-black text-neutral-800">
-                              ${parseFloat(ch.totalAmount).toFixed(2)}
-                            </span>
+                            <DualCurrencyAmount
+                              amount={ch.totalAmount}
+                              sourceCurrency={ch.currency}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              align="right"
+                              primaryClassName="font-black text-neutral-800"
+                              secondaryClassName="text-[10px] font-mono text-neutral-500 font-normal"
+                            />
                           </label>
                         );
                       })}
@@ -1374,7 +1413,16 @@ export function PaymentsManagementView({
                     Completar Datos de Pago
                   </h3>
                   <p className="text-[11px] text-neutral-500">
-                    Unidad {selectedPaymentToComplete.unitCode} • Monto: ${selectedPaymentToComplete.amount}
+                    Unidad {selectedPaymentToComplete.unitCode} • Monto:{" "}
+                    <DualCurrencyAmount
+                      amount={selectedPaymentToComplete.amount}
+                      sourceCurrency={selectedPaymentToComplete.currency}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      layout="inline"
+                      primaryClassName="font-semibold text-neutral-700"
+                      secondaryClassName="text-[10px] font-mono text-neutral-400"
+                    />
                   </p>
                 </div>
               </div>
@@ -1553,7 +1601,8 @@ export function PaymentsManagementView({
         isOpen={showOfficialReceiptModal}
         onClose={() => setShowOfficialReceiptModal(false)}
         receiptData={currentReceiptData}
-        currencySymbol="$"
+        currencySymbol={currencyConfig.localCurrencySymbol}
+        currencyConfig={currencyConfig}
       />
     </div>
   );

@@ -28,18 +28,31 @@ import {
   Info,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import {
+  formatDualCurrencyText,
+  resolveCondoCurrencyConfig,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 
 interface BankReconciliationViewProps {
   condoDetails: any;
   currentUser: any;
   notify: (msg: string) => void;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
 export function BankReconciliationView({
   condoDetails,
   currentUser,
   notify,
+  exchangeRate = 1,
+  currencyMode = "local",
 }: BankReconciliationViewProps) {
+  const currencyConfig = useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
   // Navigation tabs
   const [activeTab, setActiveTab] = useState<
     "overview" | "matches" | "movements" | "accounts" | "imports" | "issues" | "commissions"
@@ -463,7 +476,13 @@ export function BankReconciliationView({
             <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Saldo Registrado
           </span>
           <span className="text-2xl font-black text-emerald-600 mt-1 block">
-            ${overview ? Number(overview.totalBalance).toLocaleString("es-VE", { minimumFractionDigits: 2 }) : "0.00"}
+            <DualCurrencyAmount
+              amount={overview ? Number(overview.totalBalance) : 0}
+              sourceCurrency={currencyConfig.localCurrencyCode}
+              config={currencyConfig}
+              primary={currencyMode}
+              secondaryClassName="text-xs font-mono text-emerald-500/80 font-normal"
+            />
           </span>
           <span className="text-[11px] text-neutral-400 font-medium">Cuentas conciliadas</span>
         </div>
@@ -698,8 +717,13 @@ export function BankReconciliationView({
                     <div>
                       <span className="text-[11px] text-neutral-400 block font-medium">Saldo en Cuenta</span>
                       <span className="text-lg font-black text-neutral-900">
-                        {acc.currency === "USD" ? "$" : "Bs. "}
-                        {Number(acc.balance || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}
+                        <DualCurrencyAmount
+                          amount={acc.balance || 0}
+                          sourceCurrency={acc.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          secondaryClassName="text-[11px] font-mono text-neutral-400 font-normal"
+                        />
                       </span>
                     </div>
                     <div className="text-right">
@@ -834,7 +858,15 @@ export function BankReconciliationView({
                             <Landmark className="w-3.5 h-3.5 text-neutral-950" /> Movimiento Bancario
                           </span>
                           <span className="text-xs font-mono text-emerald-700 font-bold bg-emerald-100/80 px-2 py-0.5 rounded border border-emerald-200">
-                            +${m.movementAmount}
+                            <DualCurrencyAmount
+                              amount={m.movementAmount}
+                              sourceCurrency={m.currency || currencyConfig.localCurrencyCode}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              prefix="+"
+                              layout="inline"
+                              secondaryClassName="text-[10px] font-mono text-emerald-600/80 font-normal"
+                            />
                           </span>
                         </div>
 
@@ -869,7 +901,14 @@ export function BankReconciliationView({
                             <Building className="w-3.5 h-3.5 text-blue-600" /> Pago Registrado en SGC
                           </span>
                           <span className="text-xs font-mono text-blue-700 font-bold bg-blue-100/80 px-2 py-0.5 rounded border border-blue-200">
-                            ${m.paymentAmount || "0.00"}
+                            <DualCurrencyAmount
+                              amount={m.paymentAmount || 0}
+                              sourceCurrency={m.paymentCurrency || currencyConfig.localCurrencyCode}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              layout="inline"
+                              secondaryClassName="text-[10px] font-mono text-blue-600/80 font-normal"
+                            />
                           </span>
                         </div>
 
@@ -1026,7 +1065,15 @@ export function BankReconciliationView({
                             mov.direction === "credit" ? "text-emerald-600" : "text-rose-600"
                           }`}
                         >
-                          {mov.direction === "credit" ? "+" : "-"}${mov.amount}
+                          <DualCurrencyAmount
+                            amount={mov.amount}
+                            sourceCurrency={mov.currency || currencyConfig.localCurrencyCode}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            prefix={mov.direction === "credit" ? "+" : "-"}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                          />
                         </td>
                         <td className="py-3 px-4 text-center">
                           {mov.isMatched ? (
@@ -1138,7 +1185,13 @@ export function BankReconciliationView({
                   <div>
                     <span className="text-[11px] text-neutral-400 block font-medium">Saldo Conciliado</span>
                     <span className="text-xl font-black text-neutral-900">
-                      ${Number(acc.balance || 0).toLocaleString("es-VE", { minimumFractionDigits: 2 })}
+                      <DualCurrencyAmount
+                        amount={acc.balance || 0}
+                        sourceCurrency={acc.currency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        secondaryClassName="text-xs font-mono text-neutral-400 font-normal"
+                      />
                     </span>
                   </div>
                   <div className="text-right">
@@ -1210,10 +1263,26 @@ export function BankReconciliationView({
                           {imp.totalMovements}
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-emerald-600 font-bold">
-                          +${imp.totalCredits}
+                          <DualCurrencyAmount
+                            amount={imp.totalCredits}
+                            sourceCurrency={imp.currency || currencyConfig.localCurrencyCode}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            prefix="+"
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-emerald-500/80 font-normal"
+                          />
                         </td>
                         <td className="py-3 px-4 text-right font-mono text-rose-600 font-bold">
-                          -${imp.totalDebits}
+                          <DualCurrencyAmount
+                            amount={imp.totalDebits}
+                            sourceCurrency={imp.currency || currencyConfig.localCurrencyCode}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            prefix="-"
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-rose-400 font-normal"
+                          />
                         </td>
                         <td className="py-3 px-4 text-center">
                           <span
@@ -1377,7 +1446,14 @@ export function BankReconciliationView({
                       <td className="py-3 px-4 font-mono text-neutral-950 font-bold">{comm.reference || "000001"}</td>
                       <td className="py-3 px-4 text-neutral-800 font-medium">{comm.description}</td>
                       <td className="py-3 px-4 text-right font-mono font-bold text-purple-700">
-                        ${comm.amount}
+                        <DualCurrencyAmount
+                          amount={comm.amount}
+                          sourceCurrency={comm.currency || currencyConfig.localCurrencyCode}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          align="right"
+                          secondaryClassName="text-[10px] font-mono text-purple-400 font-normal"
+                        />
                       </td>
                       <td className="py-3 px-4 text-center">
                         <span className="inline-flex items-center gap-1 text-[11px] text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full font-bold border border-emerald-200">
@@ -1650,7 +1726,15 @@ export function BankReconciliationView({
               <div className="flex justify-between">
                 <span className="text-neutral-500">Movimiento:</span>
                 <span className="text-emerald-700 font-bold font-mono">
-                  +${selectedMovementForMatch.amount}
+                  <DualCurrencyAmount
+                    amount={selectedMovementForMatch.amount}
+                    sourceCurrency={selectedMovementForMatch.currency || currencyConfig.localCurrencyCode}
+                    config={currencyConfig}
+                    primary={currencyMode}
+                    prefix="+"
+                    layout="inline"
+                    secondaryClassName="text-[10px] font-mono text-emerald-600/80 font-normal"
+                  />
                 </span>
               </div>
               <div className="flex justify-between">
@@ -1681,8 +1765,11 @@ export function BankReconciliationView({
                   <option value="">-- Seleccionar Pago --</option>
                   {paymentsList.map((p) => (
                     <option key={p.id} value={p.id}>
-                      Ref: {p.referenceNumber || "S/R"} • ${p.amount} • {p.paymentDate} • (
-                      {p.status})
+                      Ref: {p.referenceNumber || "S/R"} •{" "}
+                      {formatDualCurrencyText(p.amount, p.currency, currencyConfig, {
+                        primary: currencyMode,
+                      })}{" "}
+                      • {p.paymentDate} • ({p.status})
                     </option>
                   ))}
                 </select>

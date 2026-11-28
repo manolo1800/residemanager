@@ -29,14 +29,50 @@ import {
   Eye,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import {
+  convertCurrencyAmount,
+  normalizeCurrencyCode,
+  resolveCondoCurrencyConfig,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 import { OfficialReceiptModal } from "./OfficialReceiptModal";
 
 interface ResidentPortalViewProps {
   currentUser: any;
   notify: (msg: string, isError?: boolean) => void;
+  condoDetails?: any;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
-export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewProps) {
+export function ResidentPortalView({
+  currentUser,
+  notify,
+  condoDetails: propCondoDetails,
+  exchangeRate: propExchangeRate,
+  currencyMode = "local",
+}: ResidentPortalViewProps) {
+  const [resolvedCondoDetails, setResolvedCondoDetails] = useState<any>(
+    propCondoDetails || null
+  );
+  const [resolvedExchangeRate, setResolvedExchangeRate] = useState<number>(
+    propExchangeRate && propExchangeRate > 0 ? propExchangeRate : 1
+  );
+
+  useEffect(() => {
+    if (propCondoDetails) setResolvedCondoDetails(propCondoDetails);
+  }, [propCondoDetails]);
+
+  useEffect(() => {
+    if (propExchangeRate && propExchangeRate > 0) {
+      setResolvedExchangeRate(propExchangeRate);
+    }
+  }, [propExchangeRate]);
+
+  const currencyConfig = React.useMemo(
+    () => resolveCondoCurrencyConfig(resolvedCondoDetails, resolvedExchangeRate),
+    [resolvedCondoDetails, resolvedExchangeRate]
+  );
   const [activeTab, setActiveTab] = useState<
     "properties" | "statements" | "payments" | "search_link" | "requests"
   >("properties");
@@ -114,6 +150,50 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
       ]);
       setMyPayments(payments || []);
       if (methods && methods.length > 0) setPaymentMethods(methods);
+
+      // Load condo currency configuration & exchange rate if not provided from parent
+      if (condoId && (!propCondoDetails || propCondoDetails.id !== condoId)) {
+        try {
+          const [condo, storedRates] = await Promise.all([
+            fetchApi<any>(`/condominiums/${condoId}`).catch(() => null),
+            fetchApi<any[]>(`/currency-rates?condominiumId=${condoId}`).catch(() => []),
+          ]);
+          if (condo) {
+            setResolvedCondoDetails(condo);
+            const localCurr = normalizeCurrencyCode(condo.baseCurrency || "VES") || "VES";
+            const foreignCurr = normalizeCurrencyCode(condo.foreignCurrency);
+            if (condo.foreignCurrencyEnabled && foreignCurr && foreignCurr !== localCurr) {
+              let rate = 1;
+              const list = Array.isArray(storedRates) ? storedRates : [];
+              const direct = list.find(
+                (r) =>
+                  normalizeCurrencyCode(r.fromCurrency) === foreignCurr &&
+                  normalizeCurrencyCode(r.toCurrency) === localCurr &&
+                  parseFloat(r.rate || "0") > 0
+              );
+              const inverse = list.find(
+                (r) =>
+                  normalizeCurrencyCode(r.fromCurrency) === localCurr &&
+                  normalizeCurrencyCode(r.toCurrency) === foreignCurr &&
+                  parseFloat(r.rate || "0") > 0
+              );
+              if (direct) rate = parseFloat(direct.rate);
+              else if (inverse) rate = 1 / parseFloat(inverse.rate);
+              try {
+                const live = await fetchApi<any>(
+                  `/currency-rates/live?fromCurrency=${foreignCurr}&toCurrency=${localCurr}&condominiumId=${condoId}`
+                );
+                if (live && Number(live.rate) > 0) rate = Number(live.rate);
+              } catch {
+                // keep stored rate
+              }
+              if (rate > 0) setResolvedExchangeRate(rate);
+            }
+          }
+        } catch {
+          // ignore fallback errors
+        }
+      }
     } catch (e) {
       console.error(e);
     }
@@ -179,7 +259,9 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
 
     // Compute total
     const pendingCharges = statementData?.charges || [];
-    const chosen = pendingCharges.filter((c: any) => selectedChargeIds.includes(c.id));
+    const chosen = pendingCharges
+      .map((item: any) => item.charge || item)
+      .filter((c: any) => selectedChargeIds.includes(c.id));
     const totalAmount = chosen.reduce(
       (acc: number, cur: any) =>
         acc + (parseFloat(cur.totalAmount) - parseFloat(cur.paidAmount || "0")),
@@ -648,16 +730,20 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                                   <td className="py-3 px-4 font-mono font-bold text-neutral-800">{c.period}</td>
                                   <td className="py-3 px-4 text-neutral-700 font-semibold">{item.feePlanName}</td>
                                   <td className="py-3 px-4 font-mono text-neutral-600">
-                                    {c.currency} {Number(c.amountBase).toFixed(2)}
+                                    <DualCurrencyAmount amount={c.amountBase} sourceCurrency={c.currency} config={currencyConfig} primary={currencyMode} secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal" />
                                   </td>
                                   <td className="py-3 px-4 font-mono text-neutral-600">
-                                    {c.currency} {Number(c.taxAmount).toFixed(2)}
+                                    <DualCurrencyAmount amount={c.taxAmount} sourceCurrency={c.currency} config={currencyConfig} primary={currencyMode} secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal" />
                                   </td>
                                   <td className="py-3 px-4 font-mono text-amber-600 font-bold">
-                                    {Number(c.moraAmount) > 0 ? `+${c.currency} ${Number(c.moraAmount).toFixed(2)}` : "-"}
+                                    {Number(c.moraAmount) > 0 ? (
+                                      <DualCurrencyAmount amount={c.moraAmount} sourceCurrency={c.currency} config={currencyConfig} primary={currencyMode} prefix="+" secondaryClassName="text-[10px] font-mono text-amber-500/80 font-normal" />
+                                    ) : (
+                                      "-"
+                                    )}
                                   </td>
                                   <td className="py-3 px-4 font-mono font-bold text-neutral-900">
-                                    {c.currency} {Number(c.totalAmount).toFixed(2)}
+                                    <DualCurrencyAmount amount={c.totalAmount} sourceCurrency={c.currency} config={currencyConfig} primary={currencyMode} secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal" />
                                   </td>
                                   <td className="py-3 px-4 text-neutral-500 font-mono">{c.dueDate}</td>
                                   <td className="py-3 px-4 text-center">
@@ -775,6 +861,7 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                       ) : (
                         <div className="max-h-48 overflow-y-auto space-y-2 pr-1">
                           {statementData.charges
+                            .map((item: any) => item.charge || item)
                             .filter((c: any) => c.status !== "paid")
                             .map((charge: any) => {
                               const isSelected = selectedChargeIds.includes(charge.id);
@@ -815,11 +902,25 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                                   </div>
 
                                   <div className="text-right">
-                                    <span className="font-extrabold text-neutral-900 text-xs block">
-                                      USD ${pending.toFixed(2)}
-                                    </span>
-                                    <span className="text-[10px] text-neutral-400">
-                                      Total: ${parseFloat(charge.totalAmount).toFixed(2)}
+                                    <DualCurrencyAmount
+                                      amount={pending}
+                                      sourceCurrency={charge.currency}
+                                      config={currencyConfig}
+                                      primary={currencyMode}
+                                      align="right"
+                                      primaryClassName="font-extrabold text-neutral-900 text-xs"
+                                      secondaryClassName="text-[10px] font-mono text-neutral-500 font-normal"
+                                    />
+                                    <span className="text-[10px] text-neutral-400 block mt-0.5">
+                                      Total:{" "}
+                                      <DualCurrencyAmount
+                                        amount={charge.totalAmount}
+                                        sourceCurrency={charge.currency}
+                                        config={currencyConfig}
+                                        primary={currencyMode}
+                                        layout="inline"
+                                        secondaryClassName="text-[10px] font-mono text-neutral-400"
+                                      />
                                     </span>
                                   </div>
                                 </label>
@@ -833,20 +934,29 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                         <span className="text-xs font-bold text-neutral-300">
                           Total a Pagar Calculado:
                         </span>
-                        <span className="text-base font-black text-emerald-400">
-                          $
-                          {statementData?.charges
-                            ?.filter((c: any) => selectedChargeIds.includes(c.id))
-                            .reduce(
-                              (acc: number, cur: any) =>
-                                acc +
-                                (parseFloat(cur.totalAmount) -
-                                  parseFloat(cur.paidAmount || "0")),
-                              0
-                            )
-                            .toFixed(2)}{" "}
-                          USD
-                        </span>
+                        <DualCurrencyAmount
+                          amount={(statementData?.charges || [])
+                            .map((item: any) => item.charge || item)
+                            .filter((c: any) => selectedChargeIds.includes(c.id))
+                            .reduce((acc: number, cur: any) => {
+                              const rem =
+                                parseFloat(cur.totalAmount || "0") -
+                                parseFloat(cur.paidAmount || "0");
+                              const { local } = convertCurrencyAmount(
+                                rem,
+                                cur.currency,
+                                currencyConfig
+                              );
+                              return acc + local;
+                            }, 0)}
+                          sourceCurrency={currencyConfig.localCurrencyCode}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          align="right"
+                          showCode
+                          primaryClassName="text-base font-black text-emerald-400"
+                          secondaryClassName="text-xs font-mono text-neutral-400 font-normal"
+                        />
                       </div>
                     </div>
 
@@ -1049,9 +1159,19 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
                             className="p-4 rounded-2xl border border-neutral-200 bg-neutral-50/60 space-y-2 hover:bg-neutral-50 transition"
                           >
                             <div className="flex items-center justify-between">
-                              <span className="font-black text-neutral-900 text-sm">
-                                ${parseFloat(p.amount).toFixed(2)} {p.currency}
-                              </span>
+                              <DualCurrencyAmount
+                                amount={p.amount}
+                                sourceCurrency={p.currency}
+                                config={
+                                  p.exchangeRate && Number(p.exchangeRate) > 0 && currencyConfig.hasForeignCurrency
+                                    ? { ...currencyConfig, exchangeRate: Number(p.exchangeRate) }
+                                    : currencyConfig
+                                }
+                                primary={currencyMode}
+                                showCode
+                                primaryClassName="font-black text-neutral-900 text-sm"
+                                secondaryClassName="text-[11px] font-mono text-neutral-500 font-normal"
+                              />
 
                               {isApproved && (
                                 <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
@@ -1122,7 +1242,8 @@ export function ResidentPortalView({ currentUser, notify }: ResidentPortalViewPr
         isOpen={showReceiptModal}
         onClose={() => setShowReceiptModal(false)}
         receiptData={receiptData}
-        currencySymbol="$"
+        currencySymbol={currencyConfig.localCurrencySymbol}
+        currencyConfig={currencyConfig}
       />
 
       {/* TAB 2: SEARCH AND LINK RESIDENCE */}

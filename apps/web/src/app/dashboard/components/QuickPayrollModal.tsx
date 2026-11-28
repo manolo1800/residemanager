@@ -2,11 +2,15 @@
 
 import React, { useState } from "react";
 import { Users, CheckCircle2, X } from "lucide-react";
+import { CondoCurrencyConfig } from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 
 interface QuickPayrollModalProps {
   isOpen: boolean;
   onClose: () => void;
   currencySymbol?: string;
+  currencyConfig?: CondoCurrencyConfig;
+  currencyMode?: "local" | "foreign";
   condoId?: string;
   onPayrollSuccess?: (msg: string) => void;
 }
@@ -15,6 +19,8 @@ export function QuickPayrollModal({
   isOpen,
   onClose,
   currencySymbol = "$",
+  currencyConfig,
+  currencyMode = "local",
   condoId,
   onPayrollSuccess,
 }: QuickPayrollModalProps) {
@@ -48,7 +54,10 @@ export function QuickPayrollModal({
               contractType: "individual",
               hireDate: new Date().toISOString().slice(0, 10),
               salary: salary,
-              salaryCurrency: "USD",
+              salaryCurrency:
+                currencyConfig?.hasForeignCurrency && currencyMode === "foreign"
+                  ? currencyConfig.foreignCurrencyCode || "USD"
+                  : currencyConfig?.localCurrencyCode || "USD",
               payFrequency: frequency,
               status: "active",
             }),
@@ -162,6 +171,23 @@ export function QuickPayrollModal({
                 onChange={(e) => setSalary(e.target.value)}
                 className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900 font-semibold"
               />
+              {currencyConfig?.hasForeignCurrency && Number(salary) > 0 && (
+                <div className="mt-1 text-[11px] font-mono text-neutral-500">
+                  <DualCurrencyAmount
+                    amount={salary}
+                    sourceCurrency={
+                      currencyMode === "foreign"
+                        ? currencyConfig.foreignCurrencyCode
+                        : currencyConfig.localCurrencyCode
+                    }
+                    config={currencyConfig}
+                    primary={currencyMode}
+                    layout="inline"
+                    primaryClassName="text-neutral-700 font-semibold"
+                    secondaryClassName="text-neutral-400"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3">

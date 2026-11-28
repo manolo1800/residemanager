@@ -2,12 +2,19 @@
 
 import React, { useState } from "react";
 import { CreditCard, CheckCircle2, AlertCircle, X } from "lucide-react";
+import {
+  CondoCurrencyConfig,
+  formatDualCurrencyText,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 
 interface QuickPaymentModalProps {
   isOpen: boolean;
   onClose: () => void;
   units: any[];
   currencySymbol?: string;
+  currencyConfig?: CondoCurrencyConfig;
+  currencyMode?: "local" | "foreign";
   onPaymentSuccess?: (msg: string) => void;
 }
 
@@ -16,6 +23,8 @@ export function QuickPaymentModal({
   onClose,
   units,
   currencySymbol = "$",
+  currencyConfig,
+  currencyMode = "local",
   onPaymentSuccess,
 }: QuickPaymentModalProps) {
   const [unitId, setUnitId] = useState("");
@@ -38,7 +47,16 @@ export function QuickPaymentModal({
         setSuccess(false);
         onClose();
         if (onPaymentSuccess) {
-          onPaymentSuccess(`Pago de ${currencySymbol}${amount} registrado con éxito.`);
+          const activeSourceCurr =
+            currencyConfig?.hasForeignCurrency && currencyMode === "foreign"
+              ? currencyConfig.foreignCurrencyCode
+              : currencyConfig?.localCurrencyCode;
+          const formatted = currencyConfig
+            ? formatDualCurrencyText(amount, activeSourceCurr, currencyConfig, {
+                primary: currencyMode,
+              })
+            : `${currencySymbol}${amount}`;
+          onPaymentSuccess(`Pago de ${formatted} registrado con éxito.`);
         }
       }, 1200);
     }, 600);
@@ -121,6 +139,23 @@ export function QuickPaymentModal({
                   onChange={(e) => setAmount(e.target.value)}
                   className="w-full px-3 py-2.5 bg-white border border-neutral-300 focus:border-neutral-950 focus:outline-none focus:ring-1 focus:ring-neutral-950 rounded-xl text-neutral-900 font-semibold"
                 />
+                {currencyConfig?.hasForeignCurrency && Number(amount) > 0 && (
+                  <div className="mt-1 text-[11px] font-mono text-neutral-500">
+                    <DualCurrencyAmount
+                      amount={amount}
+                      sourceCurrency={
+                        currencyMode === "foreign"
+                          ? currencyConfig.foreignCurrencyCode
+                          : currencyConfig.localCurrencyCode
+                      }
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      layout="inline"
+                      primaryClassName="text-neutral-700 font-semibold"
+                      secondaryClassName="text-neutral-400"
+                    />
+                  </div>
+                )}
               </div>
 
               <div>

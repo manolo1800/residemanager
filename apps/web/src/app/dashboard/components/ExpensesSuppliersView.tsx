@@ -34,18 +34,28 @@ import {
   Copy,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import { resolveCondoCurrencyConfig } from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 
 interface ExpensesSuppliersViewProps {
   condoDetails: any;
   currentUser: any;
   notify: (msg: string) => void;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
 export function ExpensesSuppliersView({
   condoDetails,
   currentUser,
   notify,
+  exchangeRate = 1,
+  currencyMode = "local",
 }: ExpensesSuppliersViewProps) {
+  const currencyConfig = React.useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
   // Navigation tabs inside Expenses module
   const [activeTab, setActiveTab] = useState<
     "expenses" | "budgets" | "suppliers" | "invoices" | "cashflow"
@@ -658,14 +668,36 @@ export function ExpensesSuppliersView({
             className={`mt-2 text-2xl font-black ${(cashflow?.netBalance ?? 0) >= 0 ? "text-neutral-900" : "text-rose-600"
               }`}
           >
-            ${Number(cashflow?.netBalance ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            <DualCurrencyAmount
+              amount={cashflow?.netBalance ?? 0}
+              sourceCurrency={currencyConfig.localCurrencyCode}
+              config={currencyConfig}
+              primary={currencyMode}
+              secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+            />
           </div>
-          <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
+          <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between gap-2 text-[11px] text-neutral-500">
             <span className="flex items-center gap-1 text-emerald-600 font-medium">
-              <TrendingUp className="w-3 h-3" /> Cobrado: ${Number(cashflow?.totalIncome ?? 0).toFixed(2)}
+              <TrendingUp className="w-3 h-3 shrink-0" /> Cobrado:{" "}
+              <DualCurrencyAmount
+                amount={cashflow?.totalIncome ?? 0}
+                sourceCurrency={currencyConfig.localCurrencyCode}
+                config={currencyConfig}
+                primary={currencyMode}
+                layout="inline"
+                secondaryClassName="text-[10px] font-mono text-emerald-500/80"
+              />
             </span>
             <span className="flex items-center gap-1 text-rose-600 font-medium">
-              <TrendingDown className="w-3 h-3" /> Gastado: ${Number(cashflow?.totalExpenses ?? 0).toFixed(2)}
+              <TrendingDown className="w-3 h-3 shrink-0" /> Gastado:{" "}
+              <DualCurrencyAmount
+                amount={cashflow?.totalExpenses ?? 0}
+                sourceCurrency={currencyConfig.localCurrencyCode}
+                config={currencyConfig}
+                primary={currencyMode}
+                layout="inline"
+                secondaryClassName="text-[10px] font-mono text-rose-400"
+              />
             </span>
           </div>
         </div>
@@ -680,10 +712,25 @@ export function ExpensesSuppliersView({
               {budgetsSummary?.globalPercentage ?? 0}% Consumido
             </span>
           </div>
-          <div className="mt-2 text-2xl font-black text-neutral-900">
-            ${Number(budgetsSummary?.totalSpent ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
-            <span className="text-xs text-neutral-400 font-normal ml-1">
-              / ${Number(budgetsSummary?.totalBudgeted ?? 0).toFixed(2)}
+          <div className="mt-2 flex flex-wrap items-baseline gap-1.5">
+            <DualCurrencyAmount
+              amount={budgetsSummary?.totalSpent ?? 0}
+              sourceCurrency={currencyConfig.localCurrencyCode}
+              config={currencyConfig}
+              primary={currencyMode}
+              primaryClassName="text-2xl font-black text-neutral-900"
+              secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+            />
+            <span className="text-xs text-neutral-400 font-normal">
+              /{" "}
+              <DualCurrencyAmount
+                amount={budgetsSummary?.totalBudgeted ?? 0}
+                sourceCurrency={currencyConfig.localCurrencyCode}
+                config={currencyConfig}
+                primary={currencyMode}
+                layout="inline"
+                secondaryClassName="text-[10px] font-mono text-neutral-400"
+              />
             </span>
           </div>
           {/* Progress bar */}
@@ -717,12 +764,26 @@ export function ExpensesSuppliersView({
             )}
           </div>
           <div className="mt-2 text-2xl font-black text-neutral-900">
-            ${Number(cashflow?.totalAccountsPayable ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            <DualCurrencyAmount
+              amount={cashflow?.totalAccountsPayable ?? 0}
+              sourceCurrency={currencyConfig.localCurrencyCode}
+              config={currencyConfig}
+              primary={currencyMode}
+              secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+            />
           </div>
           <div className="mt-2 pt-2 border-t border-neutral-100 text-[11px] text-neutral-400 font-medium">
             {cashflow?.overdueAmount > 0 ? (
               <span className="text-rose-600 font-semibold">
-                ${Number(cashflow.overdueAmount).toFixed(2)} con vencimiento pasado
+                <DualCurrencyAmount
+                  amount={cashflow.overdueAmount}
+                  sourceCurrency={currencyConfig.localCurrencyCode}
+                  config={currencyConfig}
+                  primary={currencyMode}
+                  layout="inline"
+                  secondaryClassName="text-[10px] font-mono text-rose-400"
+                />{" "}
+                con vencimiento pasado
               </span>
             ) : (
               <span>Créditos comerciales vigentes</span>
@@ -971,7 +1032,14 @@ export function ExpensesSuppliersView({
                           )}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-bold text-sm text-neutral-900 whitespace-nowrap">
-                          ${parseFloat(exp.amount || "0").toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={exp.amount || 0}
+                            sourceCurrency={exp.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                          />
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <span
@@ -1190,17 +1258,30 @@ export function ExpensesSuppliersView({
                       </div>
                     </div>
 
-                    <div className="mt-3 flex items-baseline justify-between">
+                    <div className="mt-3 flex items-baseline justify-between gap-2">
                       <div>
                         <div className="text-[11px] text-neutral-500 font-medium">Ejecutado</div>
                         <div className="text-xl font-black text-neutral-900 font-mono">
-                          ${spent.toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={spent}
+                            sourceCurrency={item.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            secondaryClassName="text-[11px] font-mono text-neutral-500 font-normal"
+                          />
                         </div>
                       </div>
                       <div className="text-right">
                         <div className="text-[11px] text-neutral-500 font-medium">Presupuestado</div>
                         <div className="text-xl font-black text-neutral-600 font-mono">
-                          ${budgeted.toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={budgeted}
+                            sourceCurrency={item.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            align="right"
+                            secondaryClassName="text-[11px] font-mono text-neutral-400 font-normal"
+                          />
                         </div>
                       </div>
                     </div>
@@ -1218,9 +1299,15 @@ export function ExpensesSuppliersView({
                       <span>{pct}% consumido</span>
                       <span>
                         Restante:{" "}
-                        <strong className={remaining < 0 ? "text-rose-600 font-mono" : "text-emerald-600 font-mono"}>
-                          ${remaining.toFixed(2)}
-                        </strong>
+                        <DualCurrencyAmount
+                          amount={remaining}
+                          sourceCurrency={item.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          layout="inline"
+                          primaryClassName={remaining < 0 ? "text-rose-600 font-mono font-bold" : "text-emerald-600 font-mono font-bold"}
+                          secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                        />
                       </span>
                     </div>
 
@@ -1320,13 +1407,34 @@ export function ExpensesSuppliersView({
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-bold text-neutral-900">
-                          ${parseFloat(inv.amount || "0").toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={inv.amount || 0}
+                            sourceCurrency={inv.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                          />
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono text-emerald-600 font-semibold">
-                          ${parseFloat(inv.paidAmount || "0").toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={inv.paidAmount || 0}
+                            sourceCurrency={inv.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-emerald-500/80 font-normal"
+                          />
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono font-black text-rose-600">
-                          ${parseFloat(inv.pendingAmount || "0").toFixed(2)}
+                          <DualCurrencyAmount
+                            amount={inv.pendingAmount || 0}
+                            sourceCurrency={inv.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-rose-400 font-normal"
+                          />
                         </td>
                         <td className="py-3.5 px-4 text-center whitespace-nowrap">
                           <span
@@ -1496,7 +1604,15 @@ export function ExpensesSuppliersView({
                     </div>
                   </div>
                   <div className="text-base font-black text-emerald-600 font-mono">
-                    +${Number(cashflow?.totalIncome ?? 0).toFixed(2)}
+                    <DualCurrencyAmount
+                      amount={cashflow?.totalIncome ?? 0}
+                      sourceCurrency={currencyConfig.localCurrencyCode}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      prefix="+"
+                      align="right"
+                      secondaryClassName="text-[11px] font-mono text-emerald-500/80 font-normal"
+                    />
                   </div>
                 </div>
 
@@ -1511,7 +1627,15 @@ export function ExpensesSuppliersView({
                     </div>
                   </div>
                   <div className="text-base font-black text-rose-600 font-mono">
-                    -${Number(cashflow?.totalExpenses ?? 0).toFixed(2)}
+                    <DualCurrencyAmount
+                      amount={cashflow?.totalExpenses ?? 0}
+                      sourceCurrency={currencyConfig.localCurrencyCode}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      prefix="-"
+                      align="right"
+                      secondaryClassName="text-[11px] font-mono text-rose-400 font-normal"
+                    />
                   </div>
                 </div>
 
@@ -1524,7 +1648,14 @@ export function ExpensesSuppliersView({
                     className={`text-xl font-black font-mono ${(cashflow?.netBalance ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
                       }`}
                   >
-                    ${Number(cashflow?.netBalance ?? 0).toFixed(2)}
+                    <DualCurrencyAmount
+                      amount={cashflow?.netBalance ?? 0}
+                      sourceCurrency={currencyConfig.localCurrencyCode}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      align="right"
+                      secondaryClassName="text-xs font-mono text-neutral-400 font-normal"
+                    />
                   </div>
                 </div>
               </div>
@@ -1545,10 +1676,17 @@ export function ExpensesSuppliersView({
                 <div className="space-y-3 pt-2">
                   {cashflow.expensesByCategory.map((cat: any, idx: number) => (
                     <div key={idx} className="space-y-1">
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex items-center justify-between text-xs gap-2">
                         <span className="font-semibold text-neutral-800">{cat.name}</span>
-                        <span className="font-mono text-neutral-700 font-bold">
-                          ${cat.amount.toFixed(2)}{" "}
+                        <span className="font-mono text-neutral-700 font-bold inline-flex items-baseline gap-1">
+                          <DualCurrencyAmount
+                            amount={cat.amount}
+                            sourceCurrency={currencyConfig.localCurrencyCode}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            layout="inline"
+                            secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                          />
                           <span className="text-[10px] text-neutral-400 font-normal">({cat.percentage}%)</span>
                         </span>
                       </div>
@@ -2166,7 +2304,13 @@ export function ExpensesSuppliersView({
                 <div>
                   <div className="text-[10px] text-neutral-500 uppercase font-bold">Saldo Pendiente</div>
                   <div className="text-lg font-black text-rose-600 font-mono">
-                    ${parseFloat(selectedInvoiceToPay.pendingAmount || "0").toFixed(2)}
+                    <DualCurrencyAmount
+                      amount={selectedInvoiceToPay.pendingAmount || 0}
+                      sourceCurrency={selectedInvoiceToPay.currency}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      secondaryClassName="text-xs font-mono text-rose-400 font-normal"
+                    />
                   </div>
                 </div>
                 <button

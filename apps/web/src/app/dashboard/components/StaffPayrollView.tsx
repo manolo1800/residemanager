@@ -33,17 +33,26 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import {
+  convertCurrencyAmount,
+  resolveCondoCurrencyConfig,
+} from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 
 interface StaffPayrollViewProps {
   condoDetails: any;
   currentUser: any;
   notify: (msg: string) => void;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
 export function StaffPayrollView({
   condoDetails,
   currentUser,
   notify,
+  exchangeRate = 1,
+  currencyMode = "local",
 }: StaffPayrollViewProps) {
   // Navigation tabs inside Staff & Payroll module
   const [activeTab, setActiveTab] = useState<
@@ -109,9 +118,13 @@ export function StaffPayrollView({
     endDate: new Date().toISOString().slice(0, 8) + "15",
   });
 
-  // Current condo ID
+  // Current condo ID & currency config
   const condoId = condoDetails?.id;
-  const currencySymbol = condoDetails?.currencySymbol || "$";
+  const currencyConfig = useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
+  const currencySymbol = currencyConfig.localCurrencySymbol;
 
   // 1. Initial Load of all staff data
   const loadAllData = async () => {
@@ -182,13 +195,14 @@ export function StaffPayrollView({
     }
   };
 
-  // KPIs Calculations
+  // KPIs Calculations (normalized to local currency)
   const stats = useMemo(() => {
     const activeStaff = staffList.filter((s) => s.status === "active");
     const totalMonthlyPayroll = activeStaff.reduce((acc, curr) => {
-      const sal = Number(curr.salary) || 0;
-      if (curr.payFrequency === "weekly") return acc + sal * 4;
-      return acc + sal;
+      const rawSal = Number(curr.salary) || 0;
+      const monthly = curr.payFrequency === "weekly" ? rawSal * 4 : rawSal;
+      const { local } = convertCurrencyAmount(monthly, curr.salaryCurrency, currencyConfig);
+      return acc + local;
     }, 0);
 
     const individualCount = activeStaff.filter((s) => s.contractType === "individual").length;
@@ -198,7 +212,10 @@ export function StaffPayrollView({
     const pendingAdvances = advances.filter((a) => a.status === "pending").length;
     const totalRemainingAdvances = advances
       .filter((a) => a.status === "approved")
-      .reduce((acc, curr) => acc + (Number(curr.remaining) || 0), 0);
+      .reduce((acc, curr) => {
+        const { local } = convertCurrencyAmount(curr.remaining, curr.currency, currencyConfig);
+        return acc + local;
+      }, 0);
 
     return {
       activeWorkers: activeStaff.length,
@@ -209,7 +226,7 @@ export function StaffPayrollView({
       pendingAdvances,
       totalRemainingAdvances,
     };
-  }, [staffList, advances]);
+  }, [staffList, advances, currencyConfig]);
 
   // Filtered staff list
   const filteredStaff = useMemo(() => {
@@ -523,7 +540,13 @@ export function StaffPayrollView({
               <DollarSign className="w-4 h-4 text-emerald-400" />
             </div>
             <div className="text-2xl font-black text-white">
-              {currencySymbol}{stats.totalMonthlyPayroll.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <DualCurrencyAmount
+                amount={stats.totalMonthlyPayroll}
+                sourceCurrency={currencyConfig.localCurrencyCode}
+                config={currencyConfig}
+                primary={currencyMode}
+                secondaryClassName="text-xs font-mono text-neutral-400 font-normal"
+              />
             </div>
             <div className="text-[10px] text-emerald-300 mt-1 font-medium">
               Sueldos y honorarios fijos
@@ -536,7 +559,13 @@ export function StaffPayrollView({
               <CreditCard className="w-4 h-4 text-amber-400" />
             </div>
             <div className="text-2xl font-black text-white">
-              {currencySymbol}{stats.totalRemainingAdvances.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              <DualCurrencyAmount
+                amount={stats.totalRemainingAdvances}
+                sourceCurrency={currencyConfig.localCurrencyCode}
+                config={currencyConfig}
+                primary={currencyMode}
+                secondaryClassName="text-xs font-mono text-neutral-400 font-normal"
+              />
             </div>
             <div className="text-[10px] text-amber-300 mt-1">
               {stats.pendingAdvances} pendientes de aprobar
@@ -713,9 +742,14 @@ export function StaffPayrollView({
                   <div className="grid grid-cols-2 gap-2 text-xs bg-neutral-50 rounded-xl p-3 border border-neutral-100">
                     <div>
                       <span className="text-neutral-400 block text-[10px] font-medium uppercase">Remuneración</span>
-                      <span className="font-bold text-neutral-900 text-sm">
-                        {currencySymbol}{Number(worker.salary).toFixed(2)}
-                      </span>
+                      <DualCurrencyAmount
+                        amount={worker.salary}
+                        sourceCurrency={worker.salaryCurrency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        primaryClassName="font-bold text-neutral-900 text-sm"
+                        secondaryClassName="text-[10px] font-mono text-neutral-500 font-normal"
+                      />
                       <span className="text-[10px] text-neutral-500 block">
                         {worker.payFrequency === "biweekly" ? "Quincenal" : worker.payFrequency === "weekly" ? "Semanal" : "Mensual"}
                       </span>
@@ -991,11 +1025,23 @@ export function StaffPayrollView({
               <span className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
                 Desglose Individual de Sueldos y Deducciones
               </span>
-              <span className="text-xs font-bold text-neutral-900">
-                Total Neto Período: {currencySymbol}
-                {payrollItems
-                  .reduce((acc, curr) => acc + (Number(curr.netAmount) || 0), 0)
-                  .toFixed(2)}
+              <span className="text-xs font-bold text-neutral-900 inline-flex items-baseline gap-1.5">
+                <span>Total Neto Período:</span>
+                <DualCurrencyAmount
+                  amount={payrollItems.reduce((acc, curr) => {
+                    const { local } = convertCurrencyAmount(
+                      curr.netAmount,
+                      curr.currency,
+                      currencyConfig
+                    );
+                    return acc + local;
+                  }, 0)}
+                  sourceCurrency={currencyConfig.localCurrencyCode}
+                  config={currencyConfig}
+                  primary={currencyMode}
+                  layout="inline"
+                  secondaryClassName="text-[11px] font-mono text-neutral-500 font-normal"
+                />
               </span>
             </div>
 
@@ -1027,15 +1073,41 @@ export function StaffPayrollView({
                       </td>
 
                       <td className="py-3 px-4 text-right font-semibold text-neutral-700">
-                        {currencySymbol}{Number(item.baseSalary).toFixed(2)}
+                        <DualCurrencyAmount
+                          amount={item.baseSalary}
+                          sourceCurrency={item.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          align="right"
+                          secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                        />
                       </td>
 
                       <td className="py-3 px-4 text-right font-semibold text-rose-600">
-                        {Number(item.advancesDiscount) > 0 ? `-${currencySymbol}${Number(item.advancesDiscount).toFixed(2)}` : "0.00"}
+                        {Number(item.advancesDiscount) > 0 ? (
+                          <DualCurrencyAmount
+                            amount={item.advancesDiscount}
+                            sourceCurrency={item.currency}
+                            config={currencyConfig}
+                            primary={currencyMode}
+                            prefix="-"
+                            align="right"
+                            secondaryClassName="text-[10px] font-mono text-rose-400 font-normal"
+                          />
+                        ) : (
+                          "0.00"
+                        )}
                       </td>
 
                       <td className="py-3 px-4 text-right font-black text-emerald-700 text-sm">
-                        {currencySymbol}{Number(item.netAmount).toFixed(2)}
+                        <DualCurrencyAmount
+                          amount={item.netAmount}
+                          sourceCurrency={item.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          align="right"
+                          secondaryClassName="text-[10px] font-mono text-emerald-600/80 font-normal"
+                        />
                       </td>
 
                       <td className="py-3 px-4 text-center">
@@ -1118,17 +1190,29 @@ export function StaffPayrollView({
                 </div>
 
                 <div className="bg-neutral-50 rounded-xl p-3 border border-neutral-100 space-y-2 text-xs">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between items-baseline">
                     <span className="text-neutral-500 font-medium">Monto Total:</span>
-                    <span className="font-bold text-neutral-900">
-                      {currencySymbol}{Number(adv.amount).toFixed(2)}
-                    </span>
+                    <DualCurrencyAmount
+                      amount={adv.amount}
+                      sourceCurrency={adv.currency}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      align="right"
+                      primaryClassName="font-bold text-neutral-900"
+                      secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                    />
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between items-baseline">
                     <span className="text-neutral-500 font-medium">Saldo Restante:</span>
-                    <span className="font-bold text-rose-600">
-                      {currencySymbol}{Number(adv.remaining).toFixed(2)}
-                    </span>
+                    <DualCurrencyAmount
+                      amount={adv.remaining}
+                      sourceCurrency={adv.currency}
+                      config={currencyConfig}
+                      primary={currencyMode}
+                      align="right"
+                      primaryClassName="font-bold text-rose-600"
+                      secondaryClassName="text-[10px] font-mono text-rose-400 font-normal"
+                    />
                   </div>
                   <div className="flex justify-between">
                     <span className="text-neutral-500 font-medium">Cuotas Programadas:</span>
@@ -1262,7 +1346,14 @@ export function StaffPayrollView({
                       Sueldo Base Período ({selectedReceiptItem.payFrequency})
                     </td>
                     <td className="py-2.5 px-4 text-right font-bold text-neutral-900">
-                      {currencySymbol}{Number(selectedReceiptItem.baseSalary).toFixed(2)}
+                      <DualCurrencyAmount
+                        amount={selectedReceiptItem.baseSalary}
+                        sourceCurrency={selectedReceiptItem.currency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        align="right"
+                        secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                      />
                     </td>
                     <td className="py-2.5 px-4 text-right text-neutral-400">—</td>
                   </tr>
@@ -1274,7 +1365,15 @@ export function StaffPayrollView({
                       </td>
                       <td className="py-2.5 px-4 text-right text-neutral-400">—</td>
                       <td className="py-2.5 px-4 text-right font-bold text-rose-600">
-                        -{currencySymbol}{Number(selectedReceiptItem.advancesDiscount).toFixed(2)}
+                        <DualCurrencyAmount
+                          amount={selectedReceiptItem.advancesDiscount}
+                          sourceCurrency={selectedReceiptItem.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          prefix="-"
+                          align="right"
+                          secondaryClassName="text-[10px] font-mono text-rose-400 font-normal"
+                        />
                       </td>
                     </tr>
                   )}
@@ -1283,7 +1382,15 @@ export function StaffPayrollView({
                   <tr>
                     <td className="py-3 px-4 text-neutral-900 text-sm">TOTAL NETO LIQUIDADO</td>
                     <td colSpan={2} className="py-3 px-4 text-right text-emerald-700 text-base font-black">
-                      {currencySymbol}{Number(selectedReceiptItem.netAmount).toFixed(2)} {selectedReceiptItem.currency}
+                      <DualCurrencyAmount
+                        amount={selectedReceiptItem.netAmount}
+                        sourceCurrency={selectedReceiptItem.currency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        align="right"
+                        showCode
+                        secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+                      />
                     </td>
                   </tr>
                 </tfoot>

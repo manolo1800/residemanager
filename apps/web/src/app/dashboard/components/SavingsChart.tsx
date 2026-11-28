@@ -12,6 +12,10 @@ interface SavingsChartProps {
   currencySymbol?: string;
   savedAmount?: number;
   goalAmount?: number;
+  secondaryCurrencySymbol?: string;
+  secondarySavedAmount?: number;
+  secondaryGoalAmount?: number;
+  showSecondary?: boolean;
   onManageGoals?: () => void;
 }
 
@@ -28,16 +32,22 @@ export function SavingsChart({
   currencySymbol = "$",
   savedAmount = 0,
   goalAmount = 0,
+  secondaryCurrencySymbol,
+  secondarySavedAmount = 0,
+  secondaryGoalAmount = 0,
+  showSecondary = false,
   onManageGoals,
 }: SavingsChartProps) {
-  const goalFormatted =
-    goalAmount >= 1000 ? `${goalAmount / 1000}k` : goalAmount.toLocaleString();
+  const goalFormatted = goalAmount.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   const trendData = SAVINGS_TREND.map((item, idx) =>
     idx === SAVINGS_TREND.length - 1 ? { ...item, amount: savedAmount } : item
   );
 
   return (
-    <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between h-full">
+    <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-3">
         <h3 className="text-[15px] font-semibold text-neutral-950">
           Progreso Fondo de Emergencia / Metas
@@ -51,15 +61,32 @@ export function SavingsChart({
       </div>
 
       <div className="mb-2">
-        <div className="text-2xl font-semibold tracking-tight text-neutral-950">
+        <div className="text-2xl font-semibold tracking-tight text-neutral-950 tabular-nums">
           {currencySymbol}
-          {savedAmount.toLocaleString()}{" "}
+          {savedAmount.toLocaleString(undefined, {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}{" "}
           <span className="text-sm text-neutral-400 font-normal">
             / {currencySymbol}
             {goalFormatted}
           </span>
         </div>
-        <p className="text-xs text-neutral-500 mt-0.5">
+        {showSecondary && secondaryCurrencySymbol && (
+          <div className="text-[11px] font-mono text-neutral-400 mt-0.5 tabular-nums">
+            {secondaryCurrencySymbol}
+            {secondarySavedAmount.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}{" "}
+            / {secondaryCurrencySymbol}
+            {secondaryGoalAmount.toLocaleString(undefined, {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}
+          </div>
+        )}
+        <p className="text-xs text-neutral-500 mt-1">
           Fondo de reserva y contingencia acumulado
         </p>
       </div>

@@ -35,6 +35,10 @@ import {
   User,
 } from "lucide-react";
 import { fetchApi, getCurrentUser, logout } from "../../lib/api";
+import {
+  normalizeCurrencyCode,
+  resolveCondoCurrencyConfig,
+} from "../../lib/currency";
 import { generateCondominiumCode } from "@sgc/contracts";
 import { MonthlyChart } from "./components/MonthlyChart";
 import { SavingsChart } from "./components/SavingsChart";
@@ -94,6 +98,34 @@ export default function DashboardPage() {
   const [commonAreas, setCommonAreas] = useState<any[]>([]);
   const [parkingSpots, setParkingSpots] = useState<any[]>([]);
   const [condoDetails, setCondoDetails] = useState<any>(null);
+  const [dashboardCurrencyMode, setDashboardCurrencyMode] = useState<"local" | "foreign" | "both">("local");
+  const [exchangeRate, setExchangeRate] = useState<number>(1);
+  const [exchangeRateMeta, setExchangeRateMeta] = useState<{
+    source: string;
+    fetchedAt?: string;
+    syncing?: boolean;
+  }>({
+    source: "Tasa activa",
+  });
+  const [isEditingExchangeRate, setIsEditingExchangeRate] = useState(false);
+  const [manualRateInput, setManualRateInput] = useState("");
+  const [rawDashboardData, setRawDashboardData] = useState<{
+    budgetsRes: any;
+    cashflowRes: any;
+    expensesList: any[];
+    paymentsList: any[];
+    chargesList: any[];
+    invoicesList: any[];
+    currentPeriod: string;
+  }>({
+    budgetsRes: null,
+    cashflowRes: null,
+    expensesList: [],
+    paymentsList: [],
+    chargesList: [],
+    invoicesList: [],
+    currentPeriod: new Date().toISOString().slice(0, 7),
+  });
   const [dashboardSummary, setDashboardSummary] = useState({
     totalBudgeted: 0,
     totalSpent: 0,
@@ -309,8 +341,11 @@ export default function DashboardPage() {
           parkingList,
           budgetsRes,
           cashflowRes,
+          expensesRes,
+          paymentsRes,
           chargesRes,
           invoicesRes,
+          storedRatesRes,
         ] = await Promise.all([
           fetchApi<any>(`/condominiums/${selectedCondoId}`),
           fetchApi<any[]>(`/condominiums/${selectedCondoId}/structures`),
@@ -324,10 +359,19 @@ export default function DashboardPage() {
             `/cashflow/summary?condominiumId=${selectedCondoId}&period=${currentPeriod}`
           ).catch(() => null),
           fetchApi<any[]>(
-            `/unit-charges?condominiumId=${selectedCondoId}&period=${currentPeriod}`
+            `/expenses?condominiumId=${selectedCondoId}`
+          ).catch(() => []),
+          fetchApi<any[]>(
+            `/payments?condominiumId=${selectedCondoId}`
+          ).catch(() => []),
+          fetchApi<any[]>(
+            `/unit-charges?condominiumId=${selectedCondoId}`
           ).catch(() => []),
           fetchApi<any[]>(
             `/supplier-invoices?condominiumId=${selectedCondoId}`
+          ).catch(() => []),
+          fetchApi<any[]>(
+            `/currency-rates?condominiumId=${selectedCondoId}`
           ).catch(() => []),
         ]);
 
@@ -337,49 +381,75 @@ export default function DashboardPage() {
         setCommonAreas(areaList);
         setParkingSpots(parkingList);
 
-        const chargesList = Array.isArray(chargesRes) ? chargesRes : [];
-        const totalBilled = chargesList.reduce(
-          (sum, c) => sum + (parseFloat(c.amount || "0") || 0),
-          0
+        const normCurr = (c?: string | null) => normalizeCurrencyCode(c);
+        const localCurr = normCurr(condo?.baseCurrency || "VES") || "VES";
+        const rawForeign = normCurr(condo?.foreignCurrency);
+        const hasForeign = Boolean(
+          condo?.foreignCurrencyEnabled && rawForeign && rawForeign !== localCurr
         );
-        const totalRecovered = chargesList.reduce(
-          (sum, c) => sum + (parseFloat(c.paidAmount || "0") || 0),
-          0
-        );
-        const totalPending = Math.max(0, totalBilled - totalRecovered);
+        const foreignCurr = hasForeign ? rawForeign : null;
 
-        const invoicesList = Array.isArray(invoicesRes) ? invoicesRes : [];
-        const upcomingBills = invoicesList
-          .filter((inv) => inv.status !== "paid")
-          .map((inv) => ({
-            id: inv.id,
-            title:
-              inv.notes ||
-              `Factura #${inv.invoiceNumber}${inv.supplierName ? ` (${inv.supplierName})` : ""}`,
-            dueDate: inv.dueDate ? `Vence ${inv.dueDate}` : "Pendiente",
-            status:
-              inv.status === "overdue"
-                ? ("Urgent" as const)
-                : ("Pending" as const),
-            amount: Math.max(
-              0,
-              (parseFloat(inv.amount || "0") || 0) -
-              (parseFloat(inv.paidAmount || "0") || 0)
-            ),
-          }));
+        // Resolve exchange rate: 1 foreignCurr = X localCurr
+        let resolvedRate = 1;
+        let resolvedSource = "Tasa configurada";
+        let resolvedFetchedAt: string | undefined = undefined;
 
-        setDashboardSummary({
-          totalBudgeted: Number(budgetsRes?.totalBudgeted ?? 0),
-          totalSpent: Number(budgetsRes?.totalSpent ?? 0),
-          totalRemaining: Number(budgetsRes?.totalRemaining ?? 0),
-          budgetPercentage: Number(budgetsRes?.globalPercentage ?? 0),
-          totalIncome: Number(cashflowRes?.totalIncome ?? 0),
-          totalExpenses: Number(cashflowRes?.totalExpenses ?? 0),
-          netBalance: Number(cashflowRes?.netBalance ?? 0),
-          totalBilled,
-          totalPending,
-          totalRecovered,
-          upcomingBills,
+        if (hasForeign && foreignCurr) {
+          const storedRates = Array.isArray(storedRatesRes) ? storedRatesRes : [];
+          const directStored = storedRates.find(
+            (r) =>
+              normCurr(r.fromCurrency) === foreignCurr &&
+              normCurr(r.toCurrency) === localCurr &&
+              parseFloat(r.rate || "0") > 0
+          );
+          const inverseStored = storedRates.find(
+            (r) =>
+              normCurr(r.fromCurrency) === localCurr &&
+              normCurr(r.toCurrency) === foreignCurr &&
+              parseFloat(r.rate || "0") > 0
+          );
+
+          if (directStored) {
+            resolvedRate = parseFloat(directStored.rate);
+            resolvedSource = directStored.source || "Tasa registrada";
+            resolvedFetchedAt = directStored.effectiveDate || directStored.createdAt;
+          } else if (inverseStored) {
+            resolvedRate = 1 / parseFloat(inverseStored.rate);
+            resolvedSource = inverseStored.source || "Tasa registrada (inversa)";
+            resolvedFetchedAt = inverseStored.effectiveDate || inverseStored.createdAt;
+          }
+
+          // Also check live exchange rate endpoint
+          try {
+            const liveQuote = await fetchApi<any>(
+              `/currency-rates/live?fromCurrency=${foreignCurr}&toCurrency=${localCurr}&condominiumId=${selectedCondoId}`
+            );
+            if (liveQuote && Number(liveQuote.rate) > 0) {
+              resolvedRate = Number(liveQuote.rate);
+              resolvedSource = liveQuote.source || "Tasa en vivo";
+              resolvedFetchedAt = liveQuote.fetchedAt;
+            }
+          } catch {
+            // keep stored fallback if live fails
+          }
+        }
+
+        setExchangeRate(resolvedRate > 0 ? resolvedRate : 1);
+        setManualRateInput(resolvedRate > 0 ? String(Number(resolvedRate.toFixed(4))) : "1");
+        setExchangeRateMeta({
+          source: resolvedSource,
+          fetchedAt: resolvedFetchedAt,
+          syncing: false,
+        });
+
+        setRawDashboardData({
+          budgetsRes,
+          cashflowRes,
+          expensesList: Array.isArray(expensesRes) ? expensesRes : [],
+          paymentsList: Array.isArray(paymentsRes) ? paymentsRes : [],
+          chargesList: Array.isArray(chargesRes) ? chargesRes : [],
+          invoicesList: Array.isArray(invoicesRes) ? invoicesRes : [],
+          currentPeriod,
         });
 
         setSettingsForm({
@@ -799,12 +869,362 @@ export default function DashboardPage() {
     }
   };
 
-  const currencySymbol =
-    condoDetails?.baseCurrency === "EUR"
-      ? "€"
-      : condoDetails?.baseCurrency === "VES"
-        ? "Bs."
-        : "$";
+  const currencyConfig = React.useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
+
+  const hasForeignCurrency = currencyConfig.hasForeignCurrency;
+  const localCurrencyCode = currencyConfig.localCurrencyCode;
+  const foreignCurrencyCode = currencyConfig.foreignCurrencyCode || localCurrencyCode;
+  const localCurrencySymbol = currencyConfig.localCurrencySymbol;
+  const foreignCurrencySymbol = currencyConfig.foreignCurrencySymbol || localCurrencySymbol;
+
+  const formatMoney = (val: number) =>
+    (Number.isFinite(val) ? val : 0).toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+
+  // Compute both Local Currency and Foreign Currency metrics for the Main Dashboard
+  // In Local Currency: every amount charged/collected/budgeted/spent in Foreign Currency is multiplied by the Local Currency rate (exchangeRate).
+  const computedDashboard = React.useMemo(() => {
+    const rate = exchangeRate > 0 ? exchangeRate : 1;
+    const {
+      budgetsRes,
+      expensesList,
+      paymentsList,
+      chargesList,
+      invoicesList,
+      currentPeriod,
+    } = rawDashboardData;
+
+    const toLocal = (amount: number, itemCurrency?: string | null) => {
+      const c = normalizeCurrencyCode(itemCurrency || localCurrencyCode);
+      if (!c || c === localCurrencyCode) return amount;
+      return amount * rate;
+    };
+
+    const toForeign = (amount: number, itemCurrency?: string | null) => {
+      const c = normalizeCurrencyCode(itemCurrency || localCurrencyCode);
+      if (c === foreignCurrencyCode) return amount;
+      return rate > 0 ? amount / rate : amount;
+    };
+
+    // 1. Payments (Ingresos / Lo cobrado)
+    const approvedPayments = (paymentsList || []).filter(
+      (p) => p.status === "approved" || p.status === "approved_pending_data"
+    );
+    const periodPayments = approvedPayments.filter(
+      (p) => (p.paymentDate || p.createdAt || "").slice(0, 7) === currentPeriod
+    );
+    const effectivePayments =
+      periodPayments.length > 0 ? periodPayments : approvedPayments;
+
+    let collectedInLocalRaw = 0;
+    let collectedInForeignRaw = 0;
+    let localIncome = 0;
+    let foreignIncome = 0;
+
+    for (const p of effectivePayments) {
+      const amt = parseFloat(p.amount || "0") || 0;
+      const pCurr = normalizeCurrencyCode(p.currency || localCurrencyCode);
+      if (pCurr === localCurrencyCode) {
+        collectedInLocalRaw += amt;
+      } else {
+        collectedInForeignRaw += amt;
+      }
+      localIncome += toLocal(amt, pCurr);
+      foreignIncome += toForeign(amt, pCurr);
+    }
+
+    const collectedInForeignConvertedToLocal = collectedInForeignRaw * rate;
+
+    // 2. Unit Charges (Facturado, Recuperado y Por Cobrar)
+    const unpackedCharges = (chargesList || [])
+      .map((item) => item?.charge || item)
+      .filter((ch) => ch && ch.status !== "cancelled");
+
+    const periodCharges = unpackedCharges.filter(
+      (ch) => ch.period === currentPeriod
+    );
+    const effectiveCharges =
+      periodCharges.length > 0 ? periodCharges : unpackedCharges;
+
+    let localBilled = 0;
+    let localRecovered = 0;
+    let foreignBilled = 0;
+    let foreignRecovered = 0;
+    let billedInForeignRaw = 0;
+    let recoveredInForeignRaw = 0;
+
+    for (const ch of effectiveCharges) {
+      const tAmt = parseFloat(ch.totalAmount || ch.amount || "0") || 0;
+      const pAmt = parseFloat(ch.paidAmount || "0") || 0;
+      const cCurr = normalizeCurrencyCode(ch.currency || localCurrencyCode);
+      if (cCurr !== localCurrencyCode) {
+        billedInForeignRaw += tAmt;
+        recoveredInForeignRaw += pAmt;
+      }
+      localBilled += toLocal(tAmt, cCurr);
+      localRecovered += toLocal(pAmt, cCurr);
+      foreignBilled += toForeign(tAmt, cCurr);
+      foreignRecovered += toForeign(pAmt, cCurr);
+    }
+
+    if (localRecovered === 0 && localIncome > 0) {
+      localRecovered = localBilled > 0 ? Math.min(localBilled, localIncome) : localIncome;
+      foreignRecovered = foreignBilled > 0 ? Math.min(foreignBilled, foreignIncome) : foreignIncome;
+    }
+
+    const localPending = Math.max(0, localBilled - localRecovered);
+    const foreignPending = Math.max(0, foreignBilled - foreignRecovered);
+
+    // 3. Budgets & Operational Expenses
+    const budgetItems = Array.isArray(budgetsRes?.items) ? budgetsRes.items : [];
+    const budgetedCategoryIds = new Set(
+      budgetItems.map((b: any) => b.categoryId).filter(Boolean)
+    );
+
+    let localBudgeted = 0;
+    let foreignBudgeted = 0;
+
+    if (budgetItems.length > 0) {
+      for (const b of budgetItems) {
+        const bAmt = parseFloat(b.budgetAmount ?? b.amount ?? "0") || 0;
+        const bCurr = normalizeCurrencyCode(b.currency || localCurrencyCode);
+        localBudgeted += toLocal(bAmt, bCurr);
+        foreignBudgeted += toForeign(bAmt, bCurr);
+      }
+    } else if (Number(budgetsRes?.totalBudgeted ?? 0) > 0) {
+      const fallbackBudget = Number(budgetsRes.totalBudgeted);
+      localBudgeted = toLocal(fallbackBudget, localCurrencyCode);
+      foreignBudgeted = toForeign(fallbackBudget, localCurrencyCode);
+    }
+
+    const paidPeriodExpenses = (expensesList || []).filter(
+      (e) =>
+        e.status === "paid" &&
+        (e.expenseDate || e.createdAt || "").slice(0, 7) === currentPeriod
+    );
+
+    let localExpenses = 0;
+    let foreignExpenses = 0;
+    let localBudgetSpent = 0;
+    let foreignBudgetSpent = 0;
+
+    for (const e of paidPeriodExpenses) {
+      const eAmt = parseFloat(e.amount || "0") || 0;
+      const eCurr = normalizeCurrencyCode(e.currency || localCurrencyCode);
+      const eLocal = toLocal(eAmt, eCurr);
+      const eForeign = toForeign(eAmt, eCurr);
+      localExpenses += eLocal;
+      foreignExpenses += eForeign;
+      if (budgetedCategoryIds.size === 0 || budgetedCategoryIds.has(e.categoryId)) {
+        localBudgetSpent += eLocal;
+        foreignBudgetSpent += eForeign;
+      }
+    }
+
+    const localRemaining = Math.max(0, localBudgeted - localBudgetSpent);
+    const foreignRemaining = Math.max(0, foreignBudgeted - foreignBudgetSpent);
+    const budgetPercentage =
+      localBudgeted > 0
+        ? Math.round((localBudgetSpent / localBudgeted) * 1000) / 10
+        : 0;
+
+    const localNetBalance = localIncome - localExpenses;
+    const foreignNetBalance = foreignIncome - foreignExpenses;
+
+    // 4. Upcoming Supplier Invoices
+    const unpaidInvoices = (invoicesList || []).filter(
+      (inv) => inv.status !== "paid"
+    );
+
+    const localUpcomingBills = unpaidInvoices.map((inv) => {
+      const rawPending = Math.max(
+        0,
+        (parseFloat(inv.amount || "0") || 0) -
+          (parseFloat(inv.paidAmount || "0") || 0)
+      );
+      const invCurr = normalizeCurrencyCode(inv.currency || localCurrencyCode);
+      return {
+        id: inv.id,
+        title:
+          inv.notes ||
+          `Factura #${inv.invoiceNumber}${inv.supplierName ? ` (${inv.supplierName})` : ""}`,
+        dueDate: inv.dueDate ? `Vence ${inv.dueDate}` : "Pendiente",
+        status:
+          inv.status === "overdue" ? ("Urgent" as const) : ("Pending" as const),
+        amount: toLocal(rawPending, invCurr),
+        secondaryAmount: toForeign(rawPending, invCurr),
+      };
+    });
+
+    const foreignUpcomingBills = unpaidInvoices.map((inv) => {
+      const rawPending = Math.max(
+        0,
+        (parseFloat(inv.amount || "0") || 0) -
+          (parseFloat(inv.paidAmount || "0") || 0)
+      );
+      const invCurr = normalizeCurrencyCode(inv.currency || localCurrencyCode);
+      return {
+        id: inv.id,
+        title:
+          inv.notes ||
+          `Factura #${inv.invoiceNumber}${inv.supplierName ? ` (${inv.supplierName})` : ""}`,
+        dueDate: inv.dueDate ? `Vence ${inv.dueDate}` : "Pendiente",
+        status:
+          inv.status === "overdue" ? ("Urgent" as const) : ("Pending" as const),
+        amount: toForeign(rawPending, invCurr),
+        secondaryAmount: toLocal(rawPending, invCurr),
+      };
+    });
+
+    return {
+      rate,
+      collectedInLocalRaw,
+      collectedInForeignRaw,
+      collectedInForeignConvertedToLocal,
+      billedInForeignRaw,
+      recoveredInForeignRaw,
+      local: {
+        totalBudgeted: localBudgeted,
+        totalSpent: localBudgetSpent,
+        totalRemaining: localRemaining,
+        budgetPercentage,
+        totalIncome: localIncome,
+        totalExpenses: localExpenses,
+        netBalance: localNetBalance,
+        totalBilled: localBilled,
+        totalPending: localPending,
+        totalRecovered: localRecovered,
+        upcomingBills: localUpcomingBills,
+      },
+      foreign: {
+        totalBudgeted: foreignBudgeted,
+        totalSpent: foreignBudgetSpent,
+        totalRemaining: foreignRemaining,
+        budgetPercentage,
+        totalIncome: foreignIncome,
+        totalExpenses: foreignExpenses,
+        netBalance: foreignNetBalance,
+        totalBilled: foreignBilled,
+        totalPending: foreignPending,
+        totalRecovered: foreignRecovered,
+        upcomingBills: foreignUpcomingBills,
+      },
+    };
+  }, [rawDashboardData, exchangeRate, localCurrencyCode, foreignCurrencyCode]);
+
+  const isForeignView = hasForeignCurrency && dashboardCurrencyMode === "foreign";
+  const showBothCurrencies = hasForeignCurrency && dashboardCurrencyMode === "both";
+  const activeDashboardMetrics = isForeignView
+    ? computedDashboard.foreign
+    : computedDashboard.local;
+  const secondaryDashboardMetrics = isForeignView
+    ? computedDashboard.local
+    : computedDashboard.foreign;
+
+  const currencySymbol = isForeignView
+    ? foreignCurrencySymbol
+    : localCurrencySymbol;
+  const secondaryCurrencySymbol = isForeignView
+    ? localCurrencySymbol
+    : foreignCurrencySymbol;
+  const activeCurrencyCode = isForeignView
+    ? foreignCurrencyCode
+    : localCurrencyCode;
+  const secondaryCurrencyCode = isForeignView
+    ? localCurrencyCode
+    : foreignCurrencyCode;
+
+  const handleSyncExchangeRate = async () => {
+    if (!selectedCondoId || localCurrencyCode === foreignCurrencyCode) return;
+    try {
+      setExchangeRateMeta((prev) => ({ ...prev, syncing: true }));
+      let nextRate = exchangeRate;
+      let nextSource = exchangeRateMeta.source;
+      let nextFetchedAt = new Date().toISOString();
+
+      try {
+        const synced = await fetchApi<any>("/currency-rates/sync", {
+          method: "POST",
+          body: JSON.stringify({
+            condominiumId: selectedCondoId,
+            fromCurrency: foreignCurrencyCode,
+            toCurrency: localCurrencyCode,
+          }),
+        });
+        const rateNum = Number(synced?.quote?.rate ?? synced?.rate ?? 0);
+        if (rateNum > 0) {
+          nextRate = rateNum;
+          nextSource = synced?.quote?.source || synced?.source || "API sincronizada";
+          nextFetchedAt = synced?.quote?.fetchedAt || new Date().toISOString();
+        }
+      } catch {
+        const live = await fetchApi<any>(
+          `/currency-rates/live?fromCurrency=${foreignCurrencyCode}&toCurrency=${localCurrencyCode}&condominiumId=${selectedCondoId}&forceRefresh=true`
+        );
+        const rateNum = Number(live?.rate ?? 0);
+        if (rateNum > 0) {
+          nextRate = rateNum;
+          nextSource = live?.source || "Tasa actualizada";
+          nextFetchedAt = live?.fetchedAt || new Date().toISOString();
+        }
+      }
+
+      setExchangeRate(nextRate);
+      setManualRateInput(String(Number(nextRate.toFixed(4))));
+      setExchangeRateMeta({
+        source: nextSource,
+        fetchedAt: nextFetchedAt,
+        syncing: false,
+      });
+      notify(
+        `Tasa actualizada: 1 ${foreignCurrencyCode} = ${localCurrencySymbol}${formatMoney(nextRate)}`
+      );
+    } catch (err: any) {
+      setExchangeRateMeta((prev) => ({ ...prev, syncing: false }));
+      notify(err.message || "No se pudo sincronizar la tasa de cambio", true);
+    }
+  };
+
+  const handleSaveManualExchangeRate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseFloat(manualRateInput.replace(",", "."));
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      notify("Ingrese un valor de tasa de cambio válido mayor a 0", true);
+      return;
+    }
+    try {
+      setExchangeRate(parsed);
+      setIsEditingExchangeRate(false);
+      setExchangeRateMeta({
+        source: "Manual",
+        fetchedAt: new Date().toISOString(),
+        syncing: false,
+      });
+      if (selectedCondoId && localCurrencyCode !== foreignCurrencyCode) {
+        await fetchApi("/currency-rates", {
+          method: "POST",
+          body: JSON.stringify({
+            condominiumId: selectedCondoId,
+            fromCurrency: foreignCurrencyCode,
+            toCurrency: localCurrencyCode,
+            rate: parsed,
+            source: "Manual (Dashboard)",
+            effectiveDate: new Date().toISOString().split("T")[0],
+          }),
+        }).catch(() => null);
+      }
+      notify(
+        `Valor de moneda local actualizado: 1 ${foreignCurrencyCode} = ${localCurrencySymbol}${formatMoney(parsed)}`
+      );
+    } catch (err: any) {
+      notify(err.message || "Error al guardar la tasa", true);
+    }
+  };
 
   return (
     <div className="bg-[#FAF9F6] h-screen w-screen text-[#121215] font-sans relative overflow-hidden flex">
@@ -1518,17 +1938,118 @@ export default function DashboardPage() {
             {/* ================= VISTA: DASHBOARD GENERAL (OBSIDIAN & GOLD) ================= */}
             {activeNavTab === "dashboard" && !isResidentOnly && (
               <div className="space-y-5 relative z-10 animate-in fade-in">
-                {/* EXECUTIVE COMMAND STRIP: Compacto, cero relleno, acciones en 1 clic */}
-                <section className="bg-[#121215] text-white rounded-2xl p-4 sm:p-5 border border-[#C9A227]/25 shadow-beautiful-md relative overflow-hidden flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
-                  <div className="flex flex-col justify-between gap-3 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-widest bg-[#C9A227]/15 text-[#F0D47A] border border-[#C9A227]/30">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
-                        {condoDetails?.name || "Condominio"}
-                      </span>
-                      <span className="text-[11px] font-mono text-zinc-400">
-                        Periodo {new Date().toISOString().slice(0, 7)}
-                      </span>
+                {/* EXECUTIVE COMMAND STRIP: Compacto, cero relleno, acciones y conmutador de moneda en 1 clic */}
+                <section className="bg-[#121215] text-white rounded-2xl p-4 sm:p-5 border border-[#C9A227]/25 shadow-[0px_0px_0px_1px_rgba(0,0,0,0.06),0px_1px_1px_-0.5px_rgba(0,0,0,0.06),0px_3px_3px_-1.5px_rgba(0,0,0,0.06),_0px_6px_6px_-3px_rgba(0,0,0,0.06),0px_12px_12px_-6px_rgba(0,0,0,0.06),0px_24px_24px_-12px_rgba(0,0,0,0.06)] relative overflow-hidden flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-4">
+                  <div className="flex flex-col justify-between gap-3.5 min-w-0 flex-1">
+                    {/* Fila Superior: Contexto del Condominio + Selector de Moneda + Tasa Activa */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-widest bg-[#C9A227]/15 text-[#F0D47A] border border-[#C9A227]/30">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#C9A227]" />
+                          {condoDetails?.name || "Condominio"}
+                        </span>
+                        <span className="text-[11px] font-mono text-zinc-400">
+                          Periodo {new Date().toISOString().slice(0, 7)}
+                        </span>
+                      </div>
+
+                      {/* Conmutador Segmentado Moneda Local / Extranjera + Tasa Compacta */}
+                      {hasForeignCurrency && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div
+                            className="inline-flex items-center rounded-xl bg-[#1A1A1F] p-0.5 border border-white/10"
+                            role="group"
+                            aria-label="Seleccionar moneda de visualización"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => setDashboardCurrencyMode("local")}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                                !isForeignView
+                                  ? "bg-[#C9A227] text-[#121215] shadow-2xs"
+                                  : "text-zinc-400 hover:text-white"
+                              }`}
+                              title={`Ver montos en Moneda Local (${localCurrencyCode})`}
+                            >
+                              <span>{localCurrencySymbol}</span>
+                              <span className="font-mono">{localCurrencyCode}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDashboardCurrencyMode("foreign")}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer flex items-center gap-1.5 ${
+                                isForeignView
+                                  ? "bg-[#C9A227] text-[#121215] shadow-2xs"
+                                  : "text-zinc-400 hover:text-white"
+                              }`}
+                              title={`Ver montos en Moneda Extranjera (${foreignCurrencyCode})`}
+                            >
+                              <span>{foreignCurrencySymbol}</span>
+                              <span className="font-mono">{foreignCurrencyCode}</span>
+                            </button>
+                          </div>
+
+                          {!isEditingExchangeRate ? (
+                            <div className="inline-flex items-center gap-1.5 rounded-xl bg-[#1A1A1F] border border-white/10 px-2.5 py-1 text-[11px] text-zinc-300">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setManualRateInput(String(Number(exchangeRate.toFixed(2))));
+                                  setIsEditingExchangeRate(true);
+                                }}
+                                className="font-mono tabular-nums hover:text-[#F0D47A] transition cursor-pointer"
+                                title="Clic para ajustar la tasa de cambio"
+                              >
+                                1 {foreignCurrencyCode} = {localCurrencySymbol}
+                                {formatMoney(exchangeRate)}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSyncExchangeRate}
+                                disabled={exchangeRateMeta.syncing}
+                                className="text-zinc-400 hover:text-white p-0.5 rounded transition cursor-pointer disabled:opacity-50"
+                                title="Sincronizar tasa en vivo"
+                                aria-label="Sincronizar tasa"
+                              >
+                                <RefreshCw
+                                  className={`w-3 h-3 ${exchangeRateMeta.syncing ? "animate-spin text-[#F0D47A]" : ""}`}
+                                />
+                              </button>
+                            </div>
+                          ) : (
+                            <form
+                              onSubmit={handleSaveManualExchangeRate}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-[#1A1A1F] border border-[#C9A227]/40 px-2 py-0.5 text-[11px]"
+                            >
+                              <span className="font-mono text-zinc-400">
+                                {localCurrencySymbol}
+                              </span>
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0.0001"
+                                value={manualRateInput}
+                                onChange={(e) => setManualRateInput(e.target.value)}
+                                className="w-20 px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-white font-mono tabular-nums focus:outline-none focus:border-[#C9A227]"
+                                autoFocus
+                              />
+                              <button
+                                type="submit"
+                                className="px-2 py-0.5 rounded bg-[#C9A227] text-[#121215] font-semibold hover:bg-[#D4AF37] cursor-pointer"
+                              >
+                                OK
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setIsEditingExchangeRate(false)}
+                                className="text-zinc-400 hover:text-white px-1 cursor-pointer"
+                              >
+                                ✕
+                              </button>
+                            </form>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Acciones rápidas en 1 clic */}
@@ -1569,35 +2090,51 @@ export default function DashboardPage() {
                     <div className="flex justify-between items-center text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                       <span>Presupuesto mensual</span>
                       <span className="text-[#F0D47A] font-bold">
-                        {dashboardSummary.budgetPercentage}%
+                        {activeDashboardMetrics.budgetPercentage}%
                       </span>
                     </div>
-                    <div className="text-2xl font-semibold leading-none tabular-nums text-white">
-                      {currencySymbol}
-                      {dashboardSummary.totalSpent.toLocaleString()}{" "}
-                      <small className="text-xs font-normal text-zinc-400">
-                        / {currencySymbol}
-                        {dashboardSummary.totalBudgeted.toLocaleString()}
-                      </small>
+                    <div>
+                      <div className="text-2xl font-semibold leading-none tabular-nums text-white">
+                        {currencySymbol}
+                        {formatMoney(activeDashboardMetrics.totalSpent)}{" "}
+                        <small className="text-xs font-normal text-zinc-400">
+                          / {currencySymbol}
+                          {formatMoney(activeDashboardMetrics.totalBudgeted)}
+                        </small>
+                      </div>
+                      {hasForeignCurrency && (
+                        <div className="text-[11px] font-mono text-zinc-400 tabular-nums mt-1">
+                          {secondaryCurrencySymbol}
+                          {formatMoney(secondaryDashboardMetrics.totalSpent)} /{" "}
+                          {secondaryCurrencySymbol}
+                          {formatMoney(secondaryDashboardMetrics.totalBudgeted)}
+                        </div>
+                      )}
                     </div>
                     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-[#C9A227] to-[#F0D47A] transition-all duration-500"
                         style={{
-                          width: `${Math.min(100, dashboardSummary.budgetPercentage)}%`,
+                          width: `${Math.min(100, activeDashboardMetrics.budgetPercentage)}%`,
                         }}
                       />
                     </div>
                     <div className="flex justify-between items-center text-[11px] text-zinc-300">
                       <span className="flex items-center gap-1.5">
                         <Check className="w-3.5 h-3.5 stroke-[3] text-[#3FC07A]" />
-                        {dashboardSummary.totalBudgeted > 0
+                        {activeDashboardMetrics.totalBudgeted > 0
                           ? "En meta este mes"
                           : "Sin presupuesto asignado"}
                       </span>
                       <span className="text-zinc-400 tabular-nums">
                         Disp: {currencySymbol}
-                        {Math.max(0, dashboardSummary.totalBudgeted - dashboardSummary.totalSpent).toLocaleString()}
+                        {formatMoney(
+                          Math.max(
+                            0,
+                            activeDashboardMetrics.totalBudgeted -
+                              activeDashboardMetrics.totalSpent
+                          )
+                        )}
                       </span>
                     </div>
                   </div>
@@ -1609,7 +2146,7 @@ export default function DashboardPage() {
                     {/* 4 Stat Cards en Grid 2x2 */}
                     <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-5">
                       {/* Stat 1: Ingresos & Liquidez */}
-                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                      <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between hover:border-neutral-300 transition">
                         <div className="flex justify-between items-start">
                           <div>
                             <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
@@ -1621,23 +2158,33 @@ export default function DashboardPage() {
                             <CreditCard className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
-                          {currencySymbol}
-                          {dashboardSummary.totalIncome.toLocaleString()}{" "}
-                          <small className="text-xs text-neutral-500 font-normal">
-                            / {currencySymbol}
-                            {dashboardSummary.totalBilled.toLocaleString()}
-                          </small>
+                        <div className="my-3 tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-neutral-950">
+                            {currencySymbol}
+                            {formatMoney(activeDashboardMetrics.totalIncome)}{" "}
+                            <small className="text-xs text-neutral-400 font-normal">
+                              / {currencySymbol}
+                              {formatMoney(activeDashboardMetrics.totalBilled)}
+                            </small>
+                          </div>
+                          {hasForeignCurrency && (
+                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalIncome)} /{" "}
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalBilled)}
+                            </div>
+                          )}
                         </div>
                         <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-neutral-600 flex items-center gap-1.5">
                           <TrendingUp className="w-3.5 h-3.5 shrink-0 text-emerald-600" />
                           <span>
-                            {dashboardSummary.totalBilled > 0
+                            {activeDashboardMetrics.totalBilled > 0
                               ? Math.round(
-                                (dashboardSummary.totalIncome /
-                                  dashboardSummary.totalBilled) *
-                                100
-                              )
+                                  (activeDashboardMetrics.totalIncome /
+                                    activeDashboardMetrics.totalBilled) *
+                                    100
+                                )
                               : 0}
                             % recaudado este mes
                           </span>
@@ -1645,7 +2192,7 @@ export default function DashboardPage() {
                       </article>
 
                       {/* Stat 2: Gastos Operativos */}
-                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                      <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between hover:border-neutral-300 transition">
                         <div className="flex justify-between items-start">
                           <div>
                             <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
@@ -1657,30 +2204,42 @@ export default function DashboardPage() {
                             <Receipt className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
-                          {currencySymbol}
-                          {dashboardSummary.totalExpenses.toLocaleString()}{" "}
-                          <small className="text-xs text-neutral-500 font-normal">
-                            / {currencySymbol}
-                            {dashboardSummary.totalBudgeted.toLocaleString()}
-                          </small>
+                        <div className="my-3 tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-neutral-950">
+                            {currencySymbol}
+                            {formatMoney(activeDashboardMetrics.totalExpenses)}{" "}
+                            <small className="text-xs text-neutral-400 font-normal">
+                              / {currencySymbol}
+                              {formatMoney(activeDashboardMetrics.totalBudgeted)}
+                            </small>
+                          </div>
+                          {hasForeignCurrency && (
+                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalExpenses)} /{" "}
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalBudgeted)}
+                            </div>
+                          )}
                         </div>
-                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5">
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5 tabular-nums">
                           <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {currencySymbol}
-                            {Math.max(
-                              0,
-                              dashboardSummary.totalBudgeted -
-                              dashboardSummary.totalExpenses
-                            ).toLocaleString()}{" "}
+                            {formatMoney(
+                              Math.max(
+                                0,
+                                activeDashboardMetrics.totalBudgeted -
+                                  activeDashboardMetrics.totalExpenses
+                              )
+                            )}{" "}
                             disponible este mes
                           </span>
                         </div>
                       </article>
 
                       {/* Stat 3: Total Por Cobrar */}
-                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                      <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between hover:border-neutral-300 transition">
                         <div className="flex justify-between items-start">
                           <div>
                             <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
@@ -1692,26 +2251,36 @@ export default function DashboardPage() {
                             <FileSpreadsheet className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
-                          {currencySymbol}
-                          {dashboardSummary.totalPending.toLocaleString()}{" "}
-                          <small className="text-xs text-neutral-500 font-normal">
-                            / {currencySymbol}
-                            {dashboardSummary.totalBilled.toLocaleString()}
-                          </small>
+                        <div className="my-3 tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-neutral-950">
+                            {currencySymbol}
+                            {formatMoney(activeDashboardMetrics.totalPending)}{" "}
+                            <small className="text-xs text-neutral-400 font-normal">
+                              / {currencySymbol}
+                              {formatMoney(activeDashboardMetrics.totalBilled)}
+                            </small>
+                          </div>
+                          {hasForeignCurrency && (
+                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalPending)} /{" "}
+                              {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalBilled)}
+                            </div>
+                          )}
                         </div>
-                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5">
+                        <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-emerald-700 flex items-center gap-1.5 tabular-nums">
                           <TrendingUp className="w-3.5 h-3.5 shrink-0" />
                           <span>
                             {currencySymbol}
-                            {dashboardSummary.totalRecovered.toLocaleString()}{" "}
+                            {formatMoney(activeDashboardMetrics.totalRecovered)}{" "}
                             recuperado este mes
                           </span>
                         </div>
                       </article>
 
                       {/* Stat 4: Fondo de Mantenimiento */}
-                      <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between hover:border-neutral-300 transition">
+                      <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between hover:border-neutral-300 transition">
                         <div className="flex justify-between items-start">
                           <div>
                             <small className="block text-[10px] text-neutral-500 font-mono font-semibold uppercase tracking-wider">
@@ -1723,18 +2292,30 @@ export default function DashboardPage() {
                             <Building2 className="w-[18px] h-[18px]" />
                           </div>
                         </div>
-                        <div className="text-2xl font-semibold tracking-tight text-neutral-950 my-3">
-                          {currencySymbol}
-                          {Math.max(0, dashboardSummary.netBalance).toLocaleString()}{" "}
-                          <small className="text-xs text-neutral-500 font-normal">
-                            / {currencySymbol}
-                            {dashboardSummary.totalRemaining.toLocaleString()}
-                          </small>
+                        <div className="my-3 tabular-nums">
+                          <div className="text-2xl font-semibold tracking-tight text-neutral-950">
+                            {currencySymbol}
+                            {formatMoney(Math.max(0, activeDashboardMetrics.netBalance))}{" "}
+                            <small className="text-xs text-neutral-400 font-normal">
+                              / {currencySymbol}
+                              {formatMoney(activeDashboardMetrics.totalRemaining)}
+                            </small>
+                          </div>
+                          {hasForeignCurrency && (
+                            <div className="text-[11px] font-mono text-neutral-400 mt-0.5">
+                              {secondaryCurrencySymbol}
+                              {formatMoney(
+                                Math.max(0, secondaryDashboardMetrics.netBalance)
+                              )}{" "}
+                              / {secondaryCurrencySymbol}
+                              {formatMoney(secondaryDashboardMetrics.totalRemaining)}
+                            </div>
+                          )}
                         </div>
                         <div className="border-t border-neutral-100 pt-3 text-[11px] font-medium text-neutral-600 flex items-center gap-1.5">
                           <TrendingDown className="w-3.5 h-3.5 shrink-0 text-amber-600" />
                           <span>
-                            {dashboardSummary.budgetPercentage}% utilizado &bull; vigilar egresos
+                            {activeDashboardMetrics.budgetPercentage}% utilizado &bull; vigilar egresos
                           </span>
                         </div>
                       </article>
@@ -1744,8 +2325,15 @@ export default function DashboardPage() {
                     <div className="xl:col-span-5 h-full">
                       <MonthlyChart
                         currencySymbol={currencySymbol}
-                        availableAmount={Math.max(0, dashboardSummary.netBalance)}
-                        spentAmount={dashboardSummary.totalExpenses}
+                        availableAmount={Math.max(0, activeDashboardMetrics.netBalance)}
+                        spentAmount={activeDashboardMetrics.totalExpenses}
+                        secondaryCurrencySymbol={secondaryCurrencySymbol}
+                        secondaryAvailableAmount={Math.max(
+                          0,
+                          secondaryDashboardMetrics.netBalance
+                        )}
+                        secondarySpentAmount={secondaryDashboardMetrics.totalExpenses}
+                        showSecondary={hasForeignCurrency}
                       />
                     </div>
                   </div>
@@ -1755,8 +2343,15 @@ export default function DashboardPage() {
                     <div className="h-full">
                       <SavingsChart
                         currencySymbol={currencySymbol}
-                        savedAmount={Math.max(0, dashboardSummary.netBalance)}
-                        goalAmount={dashboardSummary.totalBudgeted}
+                        savedAmount={Math.max(0, activeDashboardMetrics.netBalance)}
+                        goalAmount={activeDashboardMetrics.totalBudgeted}
+                        secondaryCurrencySymbol={secondaryCurrencySymbol}
+                        secondarySavedAmount={Math.max(
+                          0,
+                          secondaryDashboardMetrics.netBalance
+                        )}
+                        secondaryGoalAmount={secondaryDashboardMetrics.totalBudgeted}
+                        showSecondary={hasForeignCurrency}
                         onManageGoals={() => setActiveNavTab("settings")}
                       />
                     </div>
@@ -1764,7 +2359,9 @@ export default function DashboardPage() {
                     <div className="h-full">
                       <UpcomingBills
                         currencySymbol={currencySymbol}
-                        bills={dashboardSummary.upcomingBills}
+                        secondaryCurrencySymbol={secondaryCurrencySymbol}
+                        showSecondary={hasForeignCurrency}
+                        bills={activeDashboardMetrics.upcomingBills}
                         onViewCalendar={() => {
                           notify("Calendario de vencimientos cargado.");
                         }}
@@ -1799,6 +2396,8 @@ export default function DashboardPage() {
                   units={units}
                   currentUser={currentUser}
                   notify={notify}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1809,6 +2408,9 @@ export default function DashboardPage() {
                 <ResidentPortalView
                   currentUser={currentUser}
                   notify={notify}
+                  condoDetails={condoDetails}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1821,6 +2423,8 @@ export default function DashboardPage() {
                   units={units}
                   currentUser={currentUser}
                   notify={notify}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1832,6 +2436,8 @@ export default function DashboardPage() {
                   condoDetails={condoDetails}
                   currentUser={currentUser}
                   notify={notify}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1843,6 +2449,8 @@ export default function DashboardPage() {
                   condoDetails={condoDetails}
                   currentUser={currentUser}
                   notify={notify}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1854,6 +2462,8 @@ export default function DashboardPage() {
                   condoDetails={condoDetails}
                   currentUser={currentUser}
                   notify={notify}
+                  exchangeRate={exchangeRate}
+                  currencyMode={isForeignView ? "foreign" : "local"}
                 />
               </div>
             )}
@@ -1919,6 +2529,8 @@ export default function DashboardPage() {
         onClose={() => setShowPaymentModal(false)}
         units={units}
         currencySymbol={currencySymbol}
+        currencyConfig={currencyConfig}
+        currencyMode={isForeignView ? "foreign" : "local"}
         onPaymentSuccess={(msg) => notify(msg)}
       />
 
@@ -1927,6 +2539,8 @@ export default function DashboardPage() {
         isOpen={showPayrollModal}
         onClose={() => setShowPayrollModal(false)}
         currencySymbol={currencySymbol}
+        currencyConfig={currencyConfig}
+        currencyMode={isForeignView ? "foreign" : "local"}
         condoId={selectedCondoId}
         onPayrollSuccess={(msg) => notify(msg)}
       />

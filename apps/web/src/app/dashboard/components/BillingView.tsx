@@ -25,6 +25,8 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { fetchApi } from "../../../lib/api";
+import { resolveCondoCurrencyConfig } from "../../../lib/currency";
+import { DualCurrencyAmount } from "./DualCurrencyAmount";
 import { CURRENCY_REPERTOIRE } from "./SettingsView";
 
 interface BillingViewProps {
@@ -33,6 +35,8 @@ interface BillingViewProps {
   units: any[];
   currentUser: any;
   notify: (msg: string, isError?: boolean) => void;
+  exchangeRate?: number;
+  currencyMode?: "local" | "foreign";
 }
 
 export function BillingView({
@@ -41,6 +45,8 @@ export function BillingView({
   units,
   currentUser,
   notify,
+  exchangeRate = 1,
+  currencyMode = "local",
 }: BillingViewProps) {
   const [activeTab, setActiveTab] = useState<"plans" | "charges" | "morosity">("plans");
   const [plansDivision, setPlansDivision] = useState<"active" | "completed" | "cancelled">("active");
@@ -93,13 +99,12 @@ export function BillingView({
   });
 
   const condoId = condoDetails?.id;
-  const baseCurrency = condoDetails?.baseCurrency || "USD";
-  const foreignCurrency =
-    condoDetails?.foreignCurrency &&
-    condoDetails.foreignCurrency.trim() !== "" &&
-    condoDetails.foreignCurrency !== baseCurrency
-      ? condoDetails.foreignCurrency.trim()
-      : null;
+  const currencyConfig = React.useMemo(
+    () => resolveCondoCurrencyConfig(condoDetails, exchangeRate),
+    [condoDetails, exchangeRate]
+  );
+  const baseCurrency = currencyConfig.localCurrencyCode;
+  const foreignCurrency = currencyConfig.foreignCurrencyCode;
 
   const availableCurrencies = React.useMemo(() => {
     const codes = [baseCurrency];
@@ -714,10 +719,15 @@ export function BillingView({
                       </span>
                     </div>
 
-                    <div className="flex items-baseline gap-1.5 py-1">
-                      <span className="text-3xl font-black text-neutral-900 font-mono tracking-tight">
-                        {plan.currency} {Number(plan.amount).toFixed(2)}
-                      </span>
+                    <div className="flex items-baseline gap-2 py-1">
+                      <DualCurrencyAmount
+                        amount={plan.amount}
+                        sourceCurrency={plan.currency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        primaryClassName="text-3xl font-black text-neutral-900 font-mono tracking-tight"
+                        secondaryClassName="text-xs font-mono text-neutral-500 font-semibold"
+                      />
                       <span className="text-xs text-neutral-500 font-medium">/ mes</span>
                     </div>
 
@@ -946,16 +956,45 @@ export function BillingView({
                             {item.feePlanName}
                           </td>
                           <td className="px-5 py-4 text-neutral-600 font-mono">
-                            {c.currency} {Number(c.amountBase).toFixed(2)}
+                            <DualCurrencyAmount
+                              amount={c.amountBase}
+                              sourceCurrency={c.currency}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              secondaryClassName="text-[10px] font-mono text-neutral-400"
+                            />
                           </td>
                           <td className="px-5 py-4 text-neutral-600 font-mono">
-                            {c.currency} {Number(c.taxAmount).toFixed(2)}
+                            <DualCurrencyAmount
+                              amount={c.taxAmount}
+                              sourceCurrency={c.currency}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              secondaryClassName="text-[10px] font-mono text-neutral-400"
+                            />
                           </td>
                           <td className="px-5 py-4 font-mono font-semibold text-amber-600">
-                            {Number(c.moraAmount) > 0 ? `+${c.currency} ${Number(c.moraAmount).toFixed(2)}` : "-"}
+                            {Number(c.moraAmount) > 0 ? (
+                              <DualCurrencyAmount
+                                amount={c.moraAmount}
+                                sourceCurrency={c.currency}
+                                config={currencyConfig}
+                                primary={currencyMode}
+                                prefix="+"
+                                secondaryClassName="text-[10px] font-mono text-amber-500/80 font-normal"
+                              />
+                            ) : (
+                              "-"
+                            )}
                           </td>
                           <td className="px-5 py-4 font-mono font-extrabold text-neutral-900">
-                            {c.currency} {Number(c.totalAmount).toFixed(2)}
+                            <DualCurrencyAmount
+                              amount={c.totalAmount}
+                              sourceCurrency={c.currency}
+                              config={currencyConfig}
+                              primary={currencyMode}
+                              secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                            />
                           </td>
                           <td className="px-5 py-4 text-xs text-neutral-500 font-mono">{c.dueDate}</td>
                           <td className="px-5 py-4 text-center">
@@ -1129,14 +1168,29 @@ export function BillingView({
                   <div className="bg-rose-50/70 p-3.5 rounded-2xl border border-rose-100">
                     <div className="flex justify-between items-baseline">
                       <span className="text-xs text-neutral-600 font-medium">Total Adeudado:</span>
-                      <span className="text-xl font-black text-rose-600 font-mono">
-                        {d.currency} {d.totalDebt}
-                      </span>
+                      <DualCurrencyAmount
+                        amount={d.totalDebt}
+                        sourceCurrency={d.currency}
+                        config={currencyConfig}
+                        primary={currencyMode}
+                        align="right"
+                        primaryClassName="text-xl font-black text-rose-600 font-mono"
+                        secondaryClassName="text-[11px] font-mono text-rose-500/80 font-semibold"
+                      />
                     </div>
                     {Number(d.totalMora) > 0 && (
-                      <div className="flex justify-between text-xs text-amber-700 mt-1">
+                      <div className="flex justify-between items-baseline text-xs text-amber-700 mt-1">
                         <span>Mora por atraso:</span>
-                        <span className="font-bold font-mono">+{d.currency} {d.totalMora}</span>
+                        <DualCurrencyAmount
+                          amount={d.totalMora}
+                          sourceCurrency={d.currency}
+                          config={currencyConfig}
+                          primary={currencyMode}
+                          prefix="+"
+                          layout="inline"
+                          primaryClassName="font-bold font-mono"
+                          secondaryClassName="text-[10px] font-mono text-amber-600/80"
+                        />
                       </div>
                     )}
                   </div>
@@ -1605,12 +1659,47 @@ export function BillingView({
                           <tr key={c.id} className="hover:bg-neutral-50/60 transition">
                             <td className="py-2.5 px-3.5 font-mono font-bold text-neutral-800">{c.period}</td>
                             <td className="py-2.5 px-3.5 text-neutral-700 font-medium">{item.feePlanName}</td>
-                            <td className="py-2.5 px-3.5 font-mono text-neutral-600">{Number(c.amountBase).toFixed(2)}</td>
-                            <td className="py-2.5 px-3.5 font-mono text-neutral-600">{Number(c.taxAmount).toFixed(2)}</td>
-                            <td className="py-2.5 px-3.5 font-mono text-amber-600 font-bold">
-                              {Number(c.moraAmount) > 0 ? `+${Number(c.moraAmount).toFixed(2)}` : "-"}
+                            <td className="py-2.5 px-3.5 font-mono text-neutral-600">
+                              <DualCurrencyAmount
+                                amount={c.amountBase}
+                                sourceCurrency={c.currency}
+                                config={currencyConfig}
+                                primary={currencyMode}
+                                secondaryClassName="text-[10px] font-mono text-neutral-400"
+                              />
                             </td>
-                            <td className="py-2.5 px-3.5 font-mono font-extrabold text-neutral-900">{Number(c.totalAmount).toFixed(2)}</td>
+                            <td className="py-2.5 px-3.5 font-mono text-neutral-600">
+                              <DualCurrencyAmount
+                                amount={c.taxAmount}
+                                sourceCurrency={c.currency}
+                                config={currencyConfig}
+                                primary={currencyMode}
+                                secondaryClassName="text-[10px] font-mono text-neutral-400"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3.5 font-mono text-amber-600 font-bold">
+                              {Number(c.moraAmount) > 0 ? (
+                                <DualCurrencyAmount
+                                  amount={c.moraAmount}
+                                  sourceCurrency={c.currency}
+                                  config={currencyConfig}
+                                  primary={currencyMode}
+                                  prefix="+"
+                                  secondaryClassName="text-[10px] font-mono text-amber-500/80 font-normal"
+                                />
+                              ) : (
+                                "-"
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3.5 font-mono font-extrabold text-neutral-900">
+                              <DualCurrencyAmount
+                                amount={c.totalAmount}
+                                sourceCurrency={c.currency}
+                                config={currencyConfig}
+                                primary={currencyMode}
+                                secondaryClassName="text-[10px] font-mono text-neutral-400 font-normal"
+                              />
+                            </td>
                             <td className="py-2.5 px-3.5 text-center">
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${c.status === "paid"

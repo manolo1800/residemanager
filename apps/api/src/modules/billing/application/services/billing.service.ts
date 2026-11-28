@@ -534,6 +534,27 @@ export class BillingService {
           cached: true,
         };
       }
+
+      const inverseStored = await this.currencyRateRepo.findLatest(
+        query.condominiumId,
+        ctx.tenantId,
+        toCurrency,
+        fromCurrency
+      );
+      if (inverseStored && Number(inverseStored.rate) > 0) {
+        const invRate = 1 / Number(inverseStored.rate);
+        return {
+          fromCurrency,
+          toCurrency,
+          rate: Number(invRate.toFixed(6)),
+          rateFormatted: invRate.toFixed(6),
+          source: inverseStored.source || "Base de Datos (Inversa)",
+          provider: "database-fallback",
+          fetchedAt: inverseStored.createdAt.toISOString(),
+          isInverse: true,
+          cached: true,
+        };
+      }
     }
 
     throw new NotFoundException(

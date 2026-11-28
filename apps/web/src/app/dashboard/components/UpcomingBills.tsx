@@ -9,10 +9,13 @@ interface BillItem {
   dueDate: string;
   status: "Planned" | "Pending" | "Urgent";
   amount: number;
+  secondaryAmount?: number;
 }
 
 interface UpcomingBillsProps {
   currencySymbol?: string;
+  secondaryCurrencySymbol?: string;
+  showSecondary?: boolean;
   bills?: BillItem[];
   onViewCalendar?: () => void;
   onPayBill?: (bill: BillItem) => void;
@@ -22,12 +25,14 @@ const DEFAULT_BILLS: BillItem[] = [];
 
 export function UpcomingBills({
   currencySymbol = "$",
+  secondaryCurrencySymbol,
+  showSecondary = false,
   bills = DEFAULT_BILLS,
   onViewCalendar,
   onPayBill,
 }: UpcomingBillsProps) {
   return (
-    <article className="bg-white rounded-[20px] p-5 shadow-xs border border-neutral-200/80 flex flex-col justify-between h-full">
+    <article className="bg-white rounded-[20px] p-5 border border-[#E8E4D9] shadow-[0px_2px_3px_-1px_rgba(0,0,0,0.06),0px_1px_0px_0px_rgba(25,28,33,0.02),0px_0px_0px_1px_rgba(25,28,33,0.04)] flex flex-col justify-between h-full">
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-[15px] font-semibold text-neutral-950">
           Próximas Obligaciones / Facturas por Vencer
@@ -48,7 +53,7 @@ export function UpcomingBills({
           <p className="text-xs font-semibold text-neutral-700">
             Sin obligaciones pendientes
           </p>
-          <p className="text-[11px] text-neutral-400 mt-0.5">
+          <p className="text-[11px] text-neutral-400 mt-0.5 tabular-nums">
             Total por vencer: {currencySymbol}0.00
           </p>
         </div>
@@ -85,7 +90,7 @@ export function UpcomingBills({
                 </div>
               </div>
 
-              <div className="text-right pl-3 shrink-0">
+              <div className="text-right pl-3 shrink-0 tabular-nums">
                 <div className="text-sm sm:text-base font-semibold tracking-tight text-neutral-950">
                   {currencySymbol}
                   {bill.amount.toLocaleString(undefined, {
@@ -93,6 +98,15 @@ export function UpcomingBills({
                     maximumFractionDigits: 2,
                   })}
                 </div>
+                {showSecondary && secondaryCurrencySymbol && bill.secondaryAmount !== undefined && (
+                  <div className="text-[11px] font-mono text-neutral-400">
+                    {secondaryCurrencySymbol}
+                    {bill.secondaryAmount.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           ))}

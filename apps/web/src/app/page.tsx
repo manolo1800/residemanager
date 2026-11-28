@@ -116,6 +116,7 @@ export default function LandingPage() {
   // Login form state
   const [loginEmail, setLoginEmail] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
+  const [rememberCredentials, setRememberCredentials] = useState(false);
   const [showLoginPassword, setShowLoginPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -168,6 +169,21 @@ export default function LandingPage() {
   const [condoLoading, setCondoLoading] = useState(false);
   const [condoError, setCondoError] = useState<string | null>(null);
   const [condoSuccess, setCondoSuccess] = useState<string | null>(null);
+
+  // Load saved login credentials on mount
+  useEffect(() => {
+    try {
+      const savedRaw = localStorage.getItem("sgc_saved_credentials");
+      if (savedRaw) {
+        const parsed = JSON.parse(savedRaw);
+        if (parsed.email) setLoginEmail(parsed.email);
+        if (parsed.password) setLoginPassword(parsed.password);
+        setRememberCredentials(true);
+      }
+    } catch {
+      // Ignore parse errors
+    }
+  }, []);
 
   // Header scroll state
   useEffect(() => {
@@ -297,6 +313,14 @@ export default function LandingPage() {
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.message || "Credenciales incorrectas");
+      }
+      if (rememberCredentials) {
+        localStorage.setItem(
+          "sgc_saved_credentials",
+          JSON.stringify({ email: loginEmail, password: loginPassword })
+        );
+      } else {
+        localStorage.removeItem("sgc_saved_credentials");
       }
       setAuthToken(data.tokens?.accessToken || null);
       setCurrentUser(data.user || null);
@@ -430,9 +454,16 @@ export default function LandingPage() {
         data.message || "Contraseña actualizada exitosamente. Redirigiendo al inicio de sesión..."
       );
       setTimeout(() => {
+        const updatedEmail = recoveryEmail.trim().toLowerCase();
+        if (rememberCredentials) {
+          localStorage.setItem(
+            "sgc_saved_credentials",
+            JSON.stringify({ email: updatedEmail, password: recoveryNewPassword })
+          );
+        }
         setShowForgotPasswordModal(false);
-        setLoginEmail(recoveryEmail.trim().toLowerCase());
-        setLoginPassword("");
+        setLoginEmail(updatedEmail);
+        setLoginPassword(rememberCredentials ? recoveryNewPassword : "");
         setRecoveryStep("email");
         setRecoveryCode("");
         setRecoveryNewPassword("");
@@ -2014,6 +2045,8 @@ export default function LandingPage() {
                 </label>
                 <input
                   type="email"
+                  name="email"
+                  autoComplete="username"
                   required
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
@@ -2046,6 +2079,8 @@ export default function LandingPage() {
                 <div className="relative">
                   <input
                     type={showLoginPassword ? "text" : "password"}
+                    name="password"
+                    autoComplete="current-password"
                     required
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
@@ -2065,6 +2100,26 @@ export default function LandingPage() {
                     )}
                   </button>
                 </div>
+              </div>
+
+              <div className="pt-1">
+                <label className="flex items-center gap-2.5 cursor-pointer select-none group">
+                  <input
+                    type="checkbox"
+                    checked={rememberCredentials}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setRememberCredentials(checked);
+                      if (!checked) {
+                        localStorage.removeItem("sgc_saved_credentials");
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-[#F3E7C3] text-[#C9A227] focus:ring-[#C9A227] accent-[#C9A227] cursor-pointer"
+                  />
+                  <span className="text-xs font-medium text-[#52525B] group-hover:text-[#121215] transition-colors">
+                    Guardar datos de acceso en este dispositivo
+                  </span>
+                </label>
               </div>
 
               <div className="pt-2">
