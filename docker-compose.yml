@@ -1,16 +1,25 @@
-name: sgc
+# ==============================================================================
+# SGC (ResideManager) — Docker Compose para DESARROLLO LOCAL
+# ==============================================================================
+# Uso:
+#   docker compose up --build
+#
+# Para producción / Dokploy usar: docker-compose.prod.yml
+# ==============================================================================
+
+name: sgc-local
 
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: sgc-postgres
+    container_name: sgc-local-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-sgc}
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -21,10 +30,10 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: sgc-redis
+    container_name: sgc-local-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT}:6379"
+      - "${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -35,15 +44,15 @@ services:
 
   minio:
     image: docker.io/cortexproject/minio:RELEASE.2024-07-04T14-25-45Z
-    container_name: sgc-minio
+    container_name: sgc-local-minio
     command: server /data --console-address ":9001"
     restart: unless-stopped
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sgc-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-super-secret-password}
     ports:
-      - "${MINIO_FROND_PORT}:9000"
-      - "${MINIO_BACK_PORT}:9001"
+      - "${MINIO_FROND_PORT:-9000}:9000"
+      - "${MINIO_BACK_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
     healthcheck:
@@ -54,14 +63,14 @@ services:
 
   minio-init:
     image: docker.io/cortexproject/minio:RELEASE.2024-07-04T14-25-45Z
-    container_name: sgc-minio-init
+    container_name: sgc-local-minio-init
     depends_on:
       minio:
         condition: service_healthy
     restart: "no"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-sgc-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-super-secret-password}
       S3_BUCKET: ${S3_BUCKET:-sgc-local}
     entrypoint: >
       /bin/sh -c '
@@ -76,7 +85,7 @@ services:
     build:
       context: .
       dockerfile: docker/dev.Dockerfile
-    container_name: sgc-api
+    container_name: sgc-local-api
     restart: unless-stopped
     command: pnpm --filter api dev
     depends_on:
@@ -84,31 +93,45 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
     ports:
-      - "${API_PORT}:3001"
+      - "${API_PORT:-3001}:3001"
     environment:
-      NODE_ENV: ${NODE_ENV:-development}
+      NODE_ENV: development
       PORT: 3001
-      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@sgc-postgres:5432/${POSTGRES_DB}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-sgc}
+      DEFAULT_TENANT_SCHEMA: ${DEFAULT_TENANT_SCHEMA:-tenant_demo}
       AUTH_DB_HOST: ${AUTH_DB_HOST:-postgres}
       AUTH_DB_PORT: 5432
       AUTH_DB_DATABASE: ${AUTH_DB_DATABASE:-sgc}
-      AUTH_DB_USERNAME: ${AUTH_DB_USERNAME}
-      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_DB_USERNAME: ${AUTH_DB_USERNAME:-postgres}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-postgres}
       SHARD_1_HOST: ${SHARD_1_HOST:-postgres}
       SHARD_1_PORT: 5432
       SHARD_1_DATABASE: ${SHARD_1_DATABASE:-sgc}
-      SHARD_1_USERNAME: ${SHARD_1_USERNAME}
-      SHARD_1_PASSWORD: ${SHARD_1_PASSWORD}
-      REDIS_URL: redis://sgc-redis:6379
-      S3_ENDPOINT: http://sgc-minio:9000
+      SHARD_1_USERNAME: ${SHARD_1_USERNAME:-postgres}
+      SHARD_1_PASSWORD: ${SHARD_1_PASSWORD:-postgres}
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-super_secret_access_key_change_me_in_production_1234567890}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-super_secret_refresh_key_change_me_in_production_1234567890}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-sgc-local}
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
-      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-sgc-admin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-super-secret-password}
       S3_FORCE_PATH_STYLE: "${S3_FORCE_PATH_STYLE:-true}"
       S3_USE_SSL: "${S3_USE_SSL:-false}"
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL: ${EMAIL:-}
+      EXCHANGE_RATE_USD_VES_URL: ${EXCHANGE_RATE_USD_VES_URL:-}
+      EXCHANGE_RATE_TIMEOUT_MS: ${EXCHANGE_RATE_TIMEOUT_MS:-8000}
+      EXCHANGE_RATE_CACHE_TTL_MS: ${EXCHANGE_RATE_CACHE_TTL_MS:-300000}
+      DEFAULT_LOCALE: ${DEFAULT_LOCALE:-es}
+      DEFAULT_TIMEZONE: ${DEFAULT_TIMEZONE:-America/Caracas}
     volumes:
       - .:/app
       - root_node_modules:/app/node_modules
@@ -124,21 +147,19 @@ services:
     build:
       context: .
       dockerfile: docker/dev.Dockerfile
-    container_name: sgc-web
+    container_name: sgc-local-web
     restart: unless-stopped
     command: pnpm --filter web dev
     depends_on:
       - api
     ports:
-      - "${FROND_PORT}:3000"
+      - "${FROND_PORT:-3000}:3000"
     environment:
       NODE_ENV: development
       PORT: 3000
-      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT}/api/v1
-      NEXT_PUBLIC_APP_URL: http://localhost:${FROND_PORT}
+      NEXT_PUBLIC_API_URL: http://localhost:${API_PORT:-3001}/api/v1
+      NEXT_PUBLIC_APP_URL: http://localhost:${FROND_PORT:-3000}
       INTERNAL_API_URL: http://api:3001/api/v1
-
-
     volumes:
       - .:/app
       - root_node_modules:/app/node_modules

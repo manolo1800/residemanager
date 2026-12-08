@@ -1,0 +1,34 @@
+# Dependencies
+node_modules
+**/node_modules
+.pnpm-store
+
+# Build outputs
+dist
+**/dist
+.next
+**/.next
+.turbo
+**/.turbo
+*.tsbuildinfo
+
+# Git & editor
+.git
+.gitignore
+.editorconfig
+.agent
+.github
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Tests, docs & misc
+coverage
+docs
+test
+*.log
+npm-debug.log*
+pnpm-debug.log*
